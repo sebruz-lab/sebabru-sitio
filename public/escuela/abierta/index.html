@@ -1258,23 +1258,35 @@
         CURSOS.forEach(c => {
             const esRegalo = () => !!document.getElementById(`regalo-${c.id}`)?.checked;
 
-            document.getElementById(`btn-pagar-mp-${c.id}`)?.addEventListener('click', async () => {
+            document.getElementById(`btn-pagar-mp-${c.id}`)?.addEventListener('click', async (ev) => {
+                // El candado del boton. Sin esto, tres clics son tres llamadas
+                // a crearPago y tres preferencias de Mercado Pago (medido el
+                // 28/11/2026). El overlay tapa la pantalla pero no frena el
+                // segundo clic.
+                const boton = ev.currentTarget;
+                if (boton.disabled) return;
+                boton.disabled = true;
                 const regalo = esRegalo();
                 if (window.gtag) gtag('event', 'begin_checkout', { curso: c.id, metodo: 'mp', regalo });
                 const loading = document.getElementById('loading-pago');
                 loading.style.display = 'flex';
+                marcarCheckoutIniciado();
                 try {
                     const result = await crearPago({ cursoId: c.id, cursoNombre: c.nombre, codigoDescuento: codigosAplicados[c.id]?.codigo || null, regalo, origen: window.sbOrigen?.() || null });
                     window.location.href = result.data.init_point;
                 } catch (err) {
                     loading.style.display = 'none';
+                    boton.disabled = false;
                     alert('No se pudo iniciar el pago. Intentá de nuevo o escribinos al +54 9 3544 584122.\n' + err.message);
                 }
             });
-            document.getElementById(`btn-pagar-paypal-${c.id}`)?.addEventListener('click', () => {
+            document.getElementById(`btn-pagar-paypal-${c.id}`)?.addEventListener('click', (ev) => {
+                const boton = ev.currentTarget;
+                if (boton.disabled) return;
+                boton.disabled = true;
                 const regalo = esRegalo();
                 if (window.gtag) gtag('event', 'begin_checkout', { curso: c.id, metodo: 'paypal', regalo });
-                pagarPaypal(c.id, c.nombre, codigosAplicados[c.id]?.codigo || null, regalo);
+                pagarPaypal(c.id, c.nombre, codigosAplicados[c.id]?.codigo || null, regalo, boton);
             });
             document.getElementById(`btn-copiar-alias-${c.id}`)?.addEventListener('click', () => {
                 navigator.clipboard.writeText('Seba.astrologia').then(() => {
@@ -1300,10 +1312,36 @@
             });
         });
 
-        async function pagarPaypal(cursoId, cursoNombre, codigoDescuento, regalo) {
+        // Volver con "atras" desde la pasarela devuelve la pagina del bfcache:
+        // el overlay se apaga y queda igual que recien cargada, sin ninguna
+        // senal de que ya se arranco un pago. Ahi es donde se puede pagar DOS
+        // VECES el mismo curso, una por cada preferencia. No se bloquea el
+        // boton -- quien abandono el checkout tiene derecho a reintentar --
+        // pero se avisa.
+        function marcarCheckoutIniciado() {
+            try { sessionStorage.setItem('sb-checkout-iniciado', String(Date.now())); } catch (_) {}
+        }
+
+        window.addEventListener('pageshow', (ev) => {
+            let cuando = null;
+            try { cuando = sessionStorage.getItem('sb-checkout-iniciado'); } catch (_) {}
+            if (!ev.persisted || !cuando) return;
+            document.querySelectorAll('[id^="btn-pagar-mp-"], [id^="btn-pagar-paypal-"]').forEach(b => { b.disabled = false; });
+            if (document.getElementById('sb-aviso-volviste')) return;
+            const ancla = document.querySelector('[id^="seccion-compra-"]');
+            if (!ancla) return;
+            const p = document.createElement('p');
+            p.id = 'sb-aviso-volviste';
+            p.style.cssText = 'margin:14px 0 0; padding:10px 12px; border:1px solid rgba(247,210,57,0.5); border-radius:8px; color:#f7d239; font-size:0.9rem; line-height:1.4;';
+            p.textContent = 'Ya habías empezado un pago. Si lo completaste, el acceso te llega por mail: no hace falta pagar de nuevo. Si quedó a medias, podés volver a intentarlo.';
+            ancla.insertAdjacentElement('afterbegin', p);
+        });
+
+        async function pagarPaypal(cursoId, cursoNombre, codigoDescuento, regalo, boton) {
             const loading = document.getElementById('loading-pago');
             loading.querySelector('p').textContent = 'Preparando tu pago con PayPal...';
             loading.style.display = 'flex';
+            marcarCheckoutIniciado();
             try {
                 const headers = { 'Content-Type': 'application/json' };
                 if (currentUser) headers['Authorization'] = `Bearer ${await currentUser.getIdToken()}`;
@@ -1317,6 +1355,7 @@
                 else { throw new Error(data.error?.message || 'No se pudo crear el pago.'); }
             } catch (err) {
                 loading.style.display = 'none';
+                if (boton) boton.disabled = false;
                 alert('No se pudo iniciar el pago con PayPal. Intentá de nuevo o escribinos al +54 9 3544 584122.\n' + err.message);
             }
         }

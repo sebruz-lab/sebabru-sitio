@@ -383,24 +383,36 @@ function insertarCheckout(slug, primera, funcs) {
   inp?.addEventListener('keydown', e => { if (e.key === 'Enter') aplicarCodigo(); });
 
   const crearPagoFn = httpsCallable(funcs, 'crearPago');
-  document.getElementById('btn-pagar-mp')?.addEventListener('click', async () => {
+  document.getElementById('btn-pagar-mp')?.addEventListener('click', async (ev) => {
+    // El candado del boton. Sin esto, tres clics son tres llamadas a
+    // crearPago y tres preferencias de Mercado Pago (medido el 28/11/2026).
+    // El overlay solo tapa la pantalla: no frena el segundo clic.
+    const btn = ev.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
     if (window.gtag) window.gtag('event', 'begin_checkout', { curso: slug, metodo: 'mp' });
     const loading = document.getElementById('loading-pago-aula') || crearLoadingOverlay();
     loading.style.display = 'flex';
+    marcarCheckoutIniciado();
     try {
       const result = await crearPagoFn({ cursoId: slug, cursoNombre: info.nombre, codigoDescuento: codigoAplicado?.codigo || null, origen: window.sbOrigen?.() || null });
       window.location.href = result.data.init_point;
     } catch (err) {
       loading.style.display = 'none';
+      btn.disabled = false;
       alert('No se pudo iniciar el pago. Intentá de nuevo o escribinos al +54 9 3544 584122.\n' + err.message);
     }
   });
 
-  document.getElementById('btn-pagar-paypal')?.addEventListener('click', async () => {
+  document.getElementById('btn-pagar-paypal')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
     if (window.gtag) window.gtag('event', 'begin_checkout', { curso: slug, metodo: 'paypal' });
     const loading = document.getElementById('loading-pago-aula') || crearLoadingOverlay();
     loading.querySelector('p').textContent = 'Preparando tu pago con PayPal...';
     loading.style.display = 'flex';
+    marcarCheckoutIniciado();
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (auth.currentUser) headers['Authorization'] = `Bearer ${await auth.currentUser.getIdToken()}`;
@@ -414,12 +426,36 @@ function insertarCheckout(slug, primera, funcs) {
       else { throw new Error(data.error?.message || 'No se pudo crear el pago.'); }
     } catch (err) {
       loading.style.display = 'none';
+      btn.disabled = false;
       alert('No se pudo iniciar el pago con PayPal. Intentá de nuevo o escribinos al +54 9 3544 584122.\n' + err.message);
     }
   });
 
   actualizarAvisoLogin(!!auth.currentUser);
 }
+
+// Volver con "atras" desde la pasarela devuelve la pagina del bfcache: el
+// overlay se apaga y queda igual que recien cargada, sin ninguna senal de que
+// ya se arranco un pago. Ahi es donde se puede pagar DOS VECES el mismo curso,
+// una por cada preferencia. No se bloquea el boton -- quien abandono el
+// checkout tiene derecho a reintentar -- pero se avisa.
+function marcarCheckoutIniciado() {
+  try { sessionStorage.setItem('sb-checkout-iniciado', String(Date.now())); } catch (_) {}
+}
+
+window.addEventListener('pageshow', (ev) => {
+  let cuando = null;
+  try { cuando = sessionStorage.getItem('sb-checkout-iniciado'); } catch (_) {}
+  if (!ev.persisted || !cuando) return;
+  document.querySelectorAll('#btn-pagar-mp, #btn-pagar-paypal').forEach((b) => { b.disabled = false; });
+  const caja = document.querySelector('.codigo-descuento-row') || document.querySelector('.comprar-main');
+  if (!caja || document.getElementById('sb-aviso-volviste')) return;
+  const p = document.createElement('p');
+  p.id = 'sb-aviso-volviste';
+  p.style.cssText = 'margin:14px 0 0; padding:10px 12px; border:1px solid rgba(247,210,57,0.5); border-radius:8px; color:#f7d239; font-size:0.9rem; line-height:1.4;';
+  p.textContent = 'Ya habías empezado un pago para este curso. Si lo completaste, el acceso te llega por mail: no hace falta pagar de nuevo. Si quedó a medias, podés volver a intentarlo.';
+  caja.insertAdjacentElement('afterend', p);
+});
 
 function crearLoadingOverlay() {
   const div = document.createElement('div');

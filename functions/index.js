@@ -837,7 +837,11 @@ async function anotarEnBitacora({ endpoint, motivo, gravedad, nombre, email, dat
   // las columnas o metio una propia en el medio, cada valor sigue cayendo
   // donde tiene que caer.
   const valor = {
-    'FECHA': new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Cordoba' }),
+    // hour12:false no es decorativo: en Node (ICU 77) el locale es-AR da
+    // reloj de 12 horas SIN AM/PM, asi que las 15:50 se escriben "03:50" y no
+    // hay forma de distinguir la tarde de la madrugada. En el navegador el
+    // mismo locale da 24 horas, por eso no se nota probando ahi.
+    'FECHA': new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Cordoba', hour12: false }),
     'ENDPOINT': String(endpoint || 'desconocido'),
     'MOTIVO': String(motivo || 'sin-motivo'),
     'GRAVEDAD': gravedad === 'grave' ? 'GRAVE' : 'normal',
@@ -1711,6 +1715,38 @@ exports.mpWebhook = functions.https.onRequest(async (req, res) => {
 
   } catch (error) {
     functions.logger.error('Error en mpWebhook:', error);
+
+    // Mismo criterio que exitoPaypal, y por el mismo motivo. El candado de
+    // `pagos_procesados` se toma ANTES de entregar el acceso, asi que si algo
+    // falla de ahi en adelante el pago ya esta cobrado y el reintento de
+    // Mercado Pago sale por la rama ALREADY_EXISTS con un "Pago ya procesado"
+    // que es mentira: la persona pago y no tiene el curso.
+    //
+    // Soltar el candado es lo que deja que el reintento entregue de verdad.
+    // Y la custodia va con avisarSiempre porque hay plata: dos pagos sin
+    // entregar son dos problemas, no uno repetido. El logger.error de arriba
+    // no le avisa a nadie (no hay alertas sobre los logs).
+    //
+    // Si el candado NO esta puesto, el error fue antes de cobrar: ahi no hay
+    // nada que soltar ni plata de por medio.
+    try {
+      const candado = _db.collection('pagos_procesados').doc(String(data?.id));
+      if (data?.id && (await candado.get()).exists) {
+        await custodiar({
+          endpoint: 'mpWebhook',
+          motivo: 'pago_cobrado_sin_entregar',
+          gravedad: 'grave',
+          avisarSiempre: true,
+          datos: { pagoId: String(data.id), error: error.message },
+          contacto: {},
+          req,
+        });
+        await candado.delete();
+      }
+    } catch (e) {
+      functions.logger.error('No se pudo custodiar el fallo de mpWebhook', { error: e.message });
+    }
+
     res.status(500).send('Error interno');
   }
 });
@@ -1739,7 +1775,7 @@ function emailAccesoHtml(nombreCurso, cursoUrl, userEmail) {
   const fecha = new Date().toLocaleString('es-AR', {
     timeZone: 'America/Argentina/Buenos_Aires',
     day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
+    hour: '2-digit', minute: '2-digit', hour12: false
   });
   const nombreSeguro = escapeHtml(nombreCurso);
   const emailSeguro = escapeHtml(userEmail);
@@ -4590,6 +4626,12 @@ async function encolarFilaPlanilla(datos) {
       : _db.collection('filas_planilla').doc();
     await destino.set({
       ...resto,
+      // Explicito y no ausente, por lo mismo que en encolarPadron:
+      // where('escrito','==',null) NO matchea un documento donde el campo no
+      // existe. Sin esto, una fila que agota los reintentos del trigger no la
+      // encuentra ninguna consulta y revisarPendientes no la puede ver: la
+      // fila de la planilla se pierde y nadie se entera.
+      escrito: null,
       creado: new Date().toISOString(),
     });
   } catch (error) {
@@ -4907,7 +4949,10 @@ exports.registrarInscripcion = functions.runWith({ memory: '512MB' }).https.onRe
     // calculo, no I/O: no suma espera.
     const carta = config.carta ? cartaDeInscripcion(valores, req.body?.lugar, config.carta.grupo) : null;
     const estadoCarta = carta ? 'Sí' : 'No: el lugar no se eligió de la lista';
-    const ahora = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+    // hour12:false: sin eso el es-AR de Node escribe las 15:50 como "03:50",
+    // sin AM/PM. Es la fecha que va a la planilla y a padron.alta, y la que
+    // despues parsea fechaDeAlta() en el panel para ordenar por Alta.
+    const ahora = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour12: false });
 
     // Y aca esta todo lo que queda del camino critico: UNA escritura.
     //
@@ -5258,6 +5303,54 @@ async function avisarGeoNamesCaido(estado) {
   }
 }
 
+// Los paises que la gente agrega al final de la ciudad. No es una lista de
+// paises del mundo: es la lista de lo que se tipea en ESTE formulario.
+const PAISES_AL_FINAL = new Set([
+  'argentina', 'uruguay', 'chile', 'paraguay', 'bolivia', 'peru', 'brasil',
+  'brazil', 'colombia', 'venezuela', 'ecuador', 'mexico', 'espana', 'italia',
+  'francia', 'alemania', 'estados unidos', 'eeuu', 'usa', 'cuba', 'costa rica',
+  'guatemala', 'panama', 'republica dominicana', 'puerto rico', 'portugal',
+  'inglaterra', 'reino unido', 'canada', 'australia', 'israel', 'ar',
+]);
+
+// Saca el pais del final de la busqueda.
+//
+// GeoNames se consulta con name_startsWith, que matchea el NOMBRE del lugar:
+// "Cordoba, Argentina" no empieza ningun nombre y devuelve cero. Y es peor que
+// cero, porque el indice local del formulario matchea la palabra "Argentina"
+// adentro de otros nombres y ofrece Malvinas Argentinas, Villa Argentina y La
+// Argentina: parece que anda y ofrece el lugar equivocado.
+//
+// Se saca SOLO el pais, nunca la provincia: "Rosario, Santa Fe" tiene que
+// seguir funcionando, y funciona porque Santa Fe no esta en la lista.
+// Medido el 28/11/2026: ciudad sola anda, ciudad+provincia anda,
+// ciudad+pais daba 0.
+function sinPais(q) {
+  const limpio = String(q || '').trim();
+  // Sin tildes y sin mayusculas, solo para comparar.
+  const plano = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+  // Con coma: el ultimo tramo es el candidato.
+  if (limpio.includes(',')) {
+    const tramos = limpio.split(',');
+    const ultimo = plano(tramos[tramos.length - 1]);
+    if (PAISES_AL_FINAL.has(ultimo) && tramos.length > 1) {
+      return tramos.slice(0, -1).join(',').trim() || limpio;
+    }
+    return limpio;
+  }
+
+  // Sin coma: "Cordoba Argentina". Se prueban las ultimas dos palabras y la
+  // ultima, para cubrir "Estados Unidos" y "Costa Rica".
+  const palabras = limpio.split(/\s+/);
+  for (const n of [2, 1]) {
+    if (palabras.length <= n) continue;
+    const cola = plano(palabras.slice(-n).join(' '));
+    if (PAISES_AL_FINAL.has(cola)) return palabras.slice(0, -n).join(' ').trim();
+  }
+  return limpio;
+}
+
 exports.buscarLugar = functions.https.onRequest(async (req, res) => {
   ensureInit();
   setCors(req, res, 'GET, OPTIONS');
@@ -5285,7 +5378,7 @@ exports.buscarLugar = functions.https.onRequest(async (req, res) => {
 
   try {
     const params = new URLSearchParams({
-      name_startsWith: q,
+      name_startsWith: sinPais(q),
       maxRows: '20',
       style: 'FULL',
       lang: 'es',
@@ -7574,7 +7667,7 @@ async function escribirSesionEnPlanilla(pedido, inicioMs, pedidoId) {
   // Pedido directo: se escribe una fila nueva con lo poco que sabemos. La
   // carta ya la tenemos de la sesion anterior.
   const porTitulo = {
-    [config.etiquetaFecha]: new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }),
+    [config.etiquetaFecha]: new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour12: false }),
     Nombre: pedido.nombre || '',
     'Teléfono': pedido.telefono || '',
     Email: pedido.email || '',
@@ -9521,6 +9614,15 @@ async function contarPendientes() {
     _db.collection('padron_pendientes').where('escrito', '==', null).limit(30).get(),
     siempre,
     d => `${d.data().cursoId || 'sin curso'} — ${d.data().valores?.email || 'sin mail'}`);
+
+  // La planilla de Sheets, que hasta el 28/11/2026 no se barria: faltaba el
+  // "escrito: null" explicito en encolarFilaPlanilla y sin el ningun where la
+  // encontraba. Es la fila que lee Seba, asi que una que se trabe tiene que
+  // salir en el resumen igual que las del padron.
+  await mirar('Filas de la planilla sin escribir',
+    _db.collection('filas_planilla').where('escrito', '==', null).limit(30).get(),
+    siempre,
+    d => `${d.id} — ${d.data().tipo || 'sin tipo'}`);
 
   // "fallo" es una marca de tiempo, no un booleano: se filtra por presencia.
   // La coleccion se vacia sola en el camino bueno, asi que es chica.

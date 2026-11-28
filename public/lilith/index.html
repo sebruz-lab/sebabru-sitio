@@ -1789,11 +1789,40 @@ html, body { margin: 0; padding: 0; background: #000; }
         // bfcache con el overlay todavia visible, tal como quedo antes de
         // irse. Lo apagamos al volver.
         window.addEventListener('pageshow', (e) => {
-            if (e.persisted) loadingLilith.style.display = 'none';
+            if (!e.persisted) return;
+            loadingLilith.style.display = 'none';
+            // El bfcache restaura el DOM tal como estaba, asi que los botones
+            // vuelven deshabilitados: hay que soltarlos o quien abandono el
+            // checkout no puede reintentar. Y se avisa, porque la pagina se ve
+            // igual que recien cargada y es ahi donde se puede pagar dos veces.
+            if (btnMpLilith) btnMpLilith.disabled = false;
+            if (btnPpLilith) btnPpLilith.disabled = false;
+            // El del libro ya se deshabilitaba desde antes y arrastraba la
+            // misma trampa: volver con "atras" lo dejaba trabado para siempre.
+            const libro = document.getElementById('btn-mp-libro');
+            if (libro) {
+                libro.disabled = false;
+                libro.innerHTML = '<i class="fas fa-credit-card"></i> Pagar con Mercado Pago';
+            }
+            if (!document.getElementById('sb-aviso-volviste')) {
+                const ancla = btnMpLilith?.closest('.comprar-main') || btnMpLilith?.parentElement;
+                if (ancla) {
+                    const p = document.createElement('p');
+                    p.id = 'sb-aviso-volviste';
+                    p.style.cssText = 'margin:14px 0 0; padding:10px 12px; border:1px solid rgba(247,210,57,0.5); border-radius:8px; color:#f7d239; font-size:0.9rem; line-height:1.4;';
+                    p.textContent = 'Ya habías empezado un pago. Si lo completaste, el acceso te llega por mail: no hace falta pagar de nuevo. Si quedó a medias, podés volver a intentarlo.';
+                    ancla.insertAdjacentElement('afterend', p);
+                }
+            }
         });
 
         // Mercado Pago
+        // El candado del boton, igual que el de btn-mp-libro mas arriba: sin
+        // esto cada clic crea otra preferencia de Mercado Pago. El overlay
+        // tapa la pantalla pero no frena el segundo clic.
         btnMpLilith?.addEventListener('click', async () => {
+            if (btnMpLilith.disabled) return;
+            btnMpLilith.disabled = true;
             const regalo = !!chkRegalo?.checked;
             loadingLilith.style.display = 'flex';
             try {
@@ -1801,12 +1830,15 @@ html, body { margin: 0; padding: 0; background: #000; }
                 window.location.href = result.data.init_point;
             } catch (err) {
                 loadingLilith.style.display = 'none';
+                btnMpLilith.disabled = false;
                 alert('No se pudo iniciar el pago. Intentá de nuevo o escribinos al +54 9 3544 584122.\n' + err.message);
             }
         });
 
         // PayPal
         btnPpLilith?.addEventListener('click', async () => {
+            if (btnPpLilith.disabled) return;
+            btnPpLilith.disabled = true;
             const regalo = !!chkRegalo?.checked;
             loadingLilith.querySelector('p').textContent = 'Preparando tu pago con PayPal...';
             loadingLilith.style.display = 'flex';
@@ -1823,6 +1855,7 @@ html, body { margin: 0; padding: 0; background: #000; }
                 else { throw new Error(data.error?.message || 'No se pudo crear el pago.'); }
             } catch (err) {
                 loadingLilith.style.display = 'none';
+                btnPpLilith.disabled = false;
                 alert('No se pudo iniciar el pago con PayPal. Intentá de nuevo o escribinos al +54 9 3544 584122.\n' + err.message);
             }
         });
