@@ -340,29 +340,38 @@ const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 // De donde sale la IP, y es el punto donde se cae todo el rate limiting si
 // se elige mal (auditoria del 28/11/2026).
 //
-// Hasta esa fecha esto tomaba x-forwarded-for[0], o sea el PRIMER elemento.
-// El problema: el balanceador de Google no reemplaza ese header, le AGREGA
-// la IP real al final. Si el pedido llega sin nada, el header queda
-// "<ip real>, <balanceador>" y el primero sirve. Pero si quien pega manda su
-// propio x-forwarded-for, queda "<lo que invento>, <ip real>, <balanceador>"
-// y el primero es texto elegido por esa persona. Con un valor distinto en
-// cada pedido, cada uno estrenaba contador y los ~25 topes del sitio no
-// frenaban nada: ni los 300 mails/dia de Brevo ni la cuota de Gmail.
+// Hasta esa fecha esto tomaba x-forwarded-for[0], el PRIMER elemento, y ese
+// lo elige quien pega: mandando un valor distinto en cada pedido, cada uno
+// estrenaba contador y los ~25 topes del sitio no frenaban nada -- ni los
+// 300 mails/dia de Brevo ni la cuota de Gmail.
 //
-// Lo que no se puede falsificar es la posicion contando DESDE EL FINAL: el
-// ultimo elemento lo pone el balanceador y el penultimo es la IP que
-// realmente abrio la conexion. Se prefiere req.ip cuando existe, que es lo
-// que Express ya resolvio con trust proxy, y el penultimo del header es el
-// respaldo.
+// La forma del header en ESTE entorno (functions de 1a generacion en
+// us-central1) se midio pegandole de verdad y leyendo los logs, porque la
+// primera version de este arreglo tomaba el PENULTIMO y tampoco servia.
+// Lo que se vio:
+//
+//   sin mandar nada        xff = "<ip real>"
+//   mandando uno           xff = "<lo que invento>,<ip real>"
+//   mandando dos           xff = "<invento 1>, <invento 2>,<ip real>"
+//
+// O sea que la infraestructura de Google AGREGA la IP real al final, y no
+// hay ningun elemento despues. **La IP real es el ULTIMO.**
+//
+// Y req.ip NO sirve: Express con trust proxy devuelve el primero, asi que
+// daba 192.0.2.99 cuando eso era justamente lo inventado. El respaldo tiene
+// que ser req.socket.remoteAddress, que es la conexion de verdad.
+//
+// Si algun dia se pone otro proxy adelante (Cloudflare, por ejemplo), el
+// ultimo elemento pasa a ser ese proxy y hay que volver a medirlo. La forma
+// de medirlo es la de arriba: un logger.info con el header crudo, pegarle
+// con y sin x-forwarded-for propio, y leer firebase functions:log.
 function ipDelPedido(req) {
   const cadena = req.headers['x-forwarded-for'];
-  if (typeof cadena === 'string' && cadena.includes(',')) {
+  if (typeof cadena === 'string' && cadena.trim()) {
     const partes = cadena.split(',').map(p => p.trim()).filter(Boolean);
-    if (partes.length >= 2) return partes[partes.length - 2];
+    if (partes.length) return partes[partes.length - 1];
   }
-  // Un solo valor: o lo puso el balanceador (y es la IP real) o no hay
-  // balanceador. En los dos casos req.ip es igual de bueno o mejor.
-  return req.ip || (typeof cadena === 'string' ? cadena.trim() : '') || 'unknown';
+  return req.socket?.remoteAddress || 'unknown';
 }
 
 function claveRateLimit(nombreFuncion, req) {

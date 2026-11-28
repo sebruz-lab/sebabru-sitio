@@ -1057,12 +1057,18 @@ La auditoría vigente es la del **28/11/2026** y el detalle está en
 `AUDITORIA-SEGURIDAD.md`. Lo que conviene tener a mano porque es fácil de
 volver a romper:
 
-- **Nunca leer `x-forwarded-for[0]`.** De esa clave cuelgan los topes de ~25
-  endpoints, y en Cloud Run el balanceador de Google **agrega** la IP real al
-  final en vez de reemplazar el header: el primer elemento lo elige quien pega.
-  La IP sale de `ipDelPedido()`, que toma el penúltimo. Mandando un valor
-  distinto en cada pedido, antes cada uno estrenaba contador y no frenaba nada
-  — ni los 300 mails/día de Brevo ni la cuota de Gmail.
+- **La IP del pedido es el ÚLTIMO elemento de `x-forwarded-for`**, y sale de
+  `ipDelPedido()`. De esa clave cuelgan los topes de ~25 endpoints. Nunca leer
+  el primero: ese lo elige quien pega, y con un valor distinto en cada pedido
+  cada uno estrenaba contador y los topes no frenaban nada — ni los 300
+  mails/día de Brevo ni la cuota de Gmail. **Y `req.ip` tampoco sirve**:
+  Express con `trust proxy` devuelve el primero, o sea lo inventado; el
+  respaldo es `req.socket.remoteAddress`.
+  **Está medido, no supuesto**: el primer arreglo tomaba el penúltimo y estaba
+  mal. Se vio pegándole (65 pedidos con una IP falsa fija cortan en el 61, con
+  una distinta cada vez no cortan nunca) y después midiendo el header con un
+  `logger.info` temporal y `firebase functions:log`. Si algún día se pone otro
+  proxy adelante, hay que volver a medirlo con ese método.
 - **Toda autoridad pide el mail verificado.** `esAdmin()` en las reglas,
   `exigirAdmin`, `fijarClaimsAdmin` y los cuatro canjes exigen
   `email_verified`. El motivo: el sitio crea cuentas con contraseña y hasta esa

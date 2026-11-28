@@ -92,7 +92,7 @@ tiene que volver a mirarlo desde cero:
 |---|---|---|---|
 | 1 | ALTO | **El passcode de Zoom estaba en un JS público.** El ID de la sala de las consultas y su clave viajaban escritos en `public/consultas/mi-agenda/mi-agenda.js` y en `agenda/agenda.js`, dos archivos que Hosting sirve a cualquiera sin sesión: se bajaban con un `curl`. Era el único secreto de verdad expuesto en todo el sitio | Ahora el Zoom lo manda el servidor en la respuesta de `miAgenda` y de `reservarTurno`, que piden token del enlace o ID token, y sólo cuando ese turno es por Zoom. **Falta cambiar el passcode**, porque el viejo estuvo público |
 | 2 | ALTO | **Nadie chequeaba `email_verified`, en ningún lado.** El sitio crea cuentas con `createUserWithEmailAndPassword` en 5 lugares y **nunca** mandaba el mail de verificación, así que cualquiera podía registrarse con una dirección que no es suya; y toda la autoridad del sistema sale de `request.auth.token.email`. Dos consecuencias: (a) `activarInvitacion` y `canjearRegalo` identifican a quien canjea por ese mail, así que registrarse con la dirección de una invitación **antes que su dueña** se queda con el curso que pagó otra persona; (b) si alguna de las tres direcciones de admin no hubiera tenido cuenta, registrarla daba admin de todo | `esAdmin()` en las reglas y `exigirAdmin` en el servidor piden `email_verified`. Los cuatro canjes también. `fijarClaimsAdmin` —el que **otorga** el claim `admin:true`— ahora lo mira: su comentario decía "si el email verificado está en ADMINS_TUCARTA" desde siempre, pero el código nunca lo chequeaba. Y el nuevo `public/escuela/verificar.js` manda el mail de verificación en los 5 registros. Quien entra con Google no nota nada: Google ya devuelve `email_verified: true` |
-| 3 | ALTO | **El rate limiting era evadible**, y de él cuelgan los topes de ~25 endpoints. La clave salía de `x-forwarded-for[0]`, y en Cloud Run el balanceador de Google no reemplaza ese header: le **agrega** la IP real al final. Mandando un valor distinto en cada pedido, cada uno estrenaba contador | `ipDelPedido()` toma el penúltimo elemento, que es la IP que abrió la conexión, y prefiere `req.ip`. Se unificaron los otros dos lugares que leían la IP a mano, incluido el de la constancia de consentimiento de `suscripciones` — donde una IP falsificable hacía que la constancia no probara nada |
+| 3 | ALTO | **El rate limiting era evadible**, y de él cuelgan los topes de ~25 endpoints. La clave salía de `x-forwarded-for[0]`, que es el elemento que elige quien pega: mandando un valor distinto en cada pedido, cada uno estrenaba contador y los topes no frenaban nada | `ipDelPedido()` toma el **último** elemento. Se unificaron los otros dos lugares que leían la IP a mano, incluido el de la constancia de consentimiento de `suscripciones` — donde una IP falsificable hacía que la constancia no probara nada. **Ver más abajo: el primer intento de este arreglo estaba mal y se descubrió probándolo** |
 | 4 | ALTO | **Tokens de acceso en claro en Cloud Logging**: el token de invitación, el código de regalo, el token de PayPal y el token de un enlace recién creado. Quien lea los logs canjea accesos, y un log vive por su retención, no por la del token | `huella()`: en el log va un sha256 de 10 caracteres, que alcanza para cruzar dos líneas y no sirve para entrar |
 | 5 | ALTO | **La firma de Mercado Pago fallaba abierta.** Sin `MP_WEBHOOK_SECRET` cargado, `verificarFirmaMP` devolvía `true` y el webhook aceptaba cualquier pedido. El aviso era un `logger.error`, y en este proyecto un `logger.error` no le avisa a nadie: el modo degradado podía durar meses, que es exactamente lo que pasó con el webhook hasta el 13/11/2026 | Falla cerrada: contesta 503 (un 5xx hace que MP reintente, así que nada se pierde si el secreto se carga en las horas siguientes) y **custodia** con `gravedad: 'grave'` y `avisarSiempre`, que es lo que hace que se entere alguien |
 | 6 | MEDIO | **El webhook de MP no tenía anti-replay**, y **logueaba el body antes de verificar la firma**, así que cualquiera podía escribir en Cloud Logging con un POST sin firmar | Ventana de 5 minutos sobre el `ts` (que ya venía firmado y nadie comparaba con el reloj), y el log después de la firma |
@@ -159,6 +159,41 @@ en la consola.
   —`activarInvitacion` saltea la comparación cuando no hay destinatario— pero
   conviene saberlo: son 12 accesos al portador.
 - 1 regalo, sin canjear.
+
+## De dónde sale la IP, medido y no supuesto
+
+Vale aparte porque es el arreglo del que más cuelga (los topes de ~25
+endpoints) y porque **el primer intento estaba mal**.
+
+La suposición era que el balanceador de Google agrega su propia IP al final, así
+que la del cliente sería la penúltima. Se arregló así, se deployó, y **se probó
+pegándole**: 65 pedidos con una IP inventada **fija** cortan en el 61, y 65 con
+una inventada **distinta cada vez** no cortan nunca. O sea que la clave seguía
+dependiendo de lo que mandaba el cliente.
+
+Entonces se midió en serio: un `logger.info` temporal con el header crudo, tres
+pedidos (sin header propio, con uno inventado, con dos) y
+`firebase functions:log`. Lo que hay en este entorno —functions de 1.ª
+generación en `us-central1`— es:
+
+```
+sin mandar nada    xff = "<ip real>"
+mandando uno       xff = "<lo que inventé>,<ip real>"
+mandando dos       xff = "<invento 1>, <invento 2>,<ip real>"
+```
+
+**La IP real es el último elemento**, no el penúltimo: no hay ningún hop
+agregado después. Y **`req.ip` tampoco sirve**: Express con `trust proxy`
+devuelve el primero, así que devolvía justamente el valor inventado. El respaldo
+correcto es `req.socket.remoteAddress`.
+
+Dos cosas para la próxima:
+
+- **Si alguna vez se pone otro proxy adelante** (Cloudflare, por ejemplo), el
+  último elemento pasa a ser ese proxy y hay que volver a medirlo. El método
+  está arriba y lleva cinco minutos.
+- **Un arreglo de rate limiting se prueba, no se razona.** El primer intento era
+  defendible leyendo la documentación de Cloud Run y estaba mal igual.
 
 ## Cómo se probaron las reglas
 
