@@ -152,6 +152,16 @@ lista, así que quien escribe el formato natural se traba.
 Ninguna persona real quedó sin carta natal por esto: las tres cartas que no se
 pudieron armar por falta de lugar resuelto son pruebas.
 
+**Arreglado el 28/11/2026** con `sinPais()`, que saca del final de la búsqueda
+sólo el país y nunca la provincia. Verificado en producción: "Córdoba,
+Argentina" pasó de 0 a 8 resultados con Córdoba capital primera, y "Rosario,
+Santa Fe" sigue dando 3.
+
+Queda una rareza menor y **anterior** a esto, por si alguna vez molesta:
+"Montevideo, Uruguay" devuelve primero un Montevideo de Santiago del Estero,
+porque `PRIORIDAD_PAIS` pone a Argentina arriba de todo. Para quien nació en
+Uruguay el suyo aparece, pero segundo.
+
 ### 7 · La alarma viaja por el canal que puede estar roto
 
 `mails.js` corta sin tirar y sin marcar si faltan las credenciales de Gmail. El
