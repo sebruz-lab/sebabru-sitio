@@ -160,6 +160,15 @@ en la consola.
   conviene saberlo: son 12 accesos al portador.
 - 1 regalo, sin canjear.
 
+## La prueba del tope, que es la que cerró el hallazgo #3
+
+Después del segundo arreglo, 65 pedidos a `obtenerMuestra` **cada uno con un
+`X-Forwarded-For` inventado distinto** cayeron todos en **un solo contador**, el
+de la IP real, y el pedido 61 contestó **429**. Antes, los mismos 65 pedidos
+estrenaban 65 contadores y ninguno cortaba.
+
+Los 68 documentos de prueba que quedaron en `rate_limits` se borraron.
+
 ## De dónde sale la IP, medido y no supuesto
 
 Vale aparte porque es el arreglo del que más cuelga (los topes de ~25
@@ -261,6 +270,12 @@ no el ruteo de la base.
 8. **Cargar `SHEETS_SPREADSHEET_BITACORA`** en `functions/.env`, apuntando a una
    planilla propia con menos gente adentro (hallazgo #15). Mientras no esté, cada
    custodia lo avisa en los logs.
+9. **TTL en `rate_limits`**, que viene pendiente desde el 13/11/2026: cada IP
+   única deja un documento permanente. Al cierre de esta auditoría hay **285**
+   (eran 353; se borraron los 68 que dejaron estas pruebas). No tiene campo de
+   vencimiento, así que primero hay que agregarle uno —`windowStart` es un
+   número, no un `timestamp`, y el TTL necesita un `timestamp`— o barrerla con
+   un `onSchedule`. Lo segundo es más simple y no depende de la consola.
 
 ### De la máquina y los secretos
 
