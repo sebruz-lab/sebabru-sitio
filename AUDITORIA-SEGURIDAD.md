@@ -127,6 +127,26 @@ tiene que volver a mirarlo desde cero:
 | 29 | BAJO | **Mails completos en ~18 líneas de log.** El criterio bueno ya existe y está aplicado en `suscribir` y en `baja` (sólo el dominio); falta en el resto | Es trazabilidad legítima de compras y accesos, y bajarla a dominio dificulta el soporte. Queda como criterio para lo nuevo |
 | 30 | BAJO | **`firma.png` + `hoja.html` públicos** en `public/escuela/titulo/`: la firma manuscrita se descarga sin ninguna barrera y la plantilla del diploma también | Falsificar el **aspecto** de un diploma siempre va a ser posible: es un PDF. Lo que no se puede falsificar es el número, que `/titulo/` verifica contra Firestore, y eso está bien hecho. Esconder la firma daría una falsa sensación de control |
 
+### Cruzado con la auditoría de frontend
+
+Dos cosas que encontró la auditoría de frontend del mismo día y que toca anotar
+acá porque no son de diseño:
+
+- **Los botones de pago de `/escuela/abierta/` y de `/lilith/` no se
+  deshabilitan al enviar.** Medido en producción: los 12+ botones de Mercado
+  Pago y PayPal quedan con `disabled=false` y el código nunca los deshabilita;
+  lo único que hay es un overlay, **y el bfcache lo apaga al volver con el botón
+  "atrás" del navegador**. Eso permite disparar el checkout dos veces. No es un
+  cobro doble automático —habría que pagar dos veces del lado de Mercado Pago, y
+  `pagos_procesados` es idempotente por pago—, pero sí deja órdenes y registros
+  duplicados, y el camino del bfcache es el que no se ve mirando el código. **El
+  arreglo es de la auditoría de frontend**, que lo tiene en su informe; queda
+  acá la referencia porque toca plata.
+- **El formulario de consultas se corrió de punta a punta en producción después
+  de estos cambios** y salió limpio: envío, fila en la planilla a los 4
+  segundos, carta natal por mail a los 19, aviso a Seba, nada custodiado. Los
+  cambios de verificación de este informe no tocan ese camino.
+
 ### Verificado como falso, para no repetirlo
 
 - **"PayPal no verifica la firma del webhook."** No hay webhook de PayPal: lo que
