@@ -103,6 +103,7 @@ tiene que volver a mirarlo desde cero:
 | 11 | MEDIO | **`registrarTransferencia`: escritura pública sin captcha ni honeypot**, desde tres páginas | Tope bajado a 5 (y ahora el tope sirve, por el #3), más un campo trampa del lado del servidor. No se le puede poner captcha: no hay formulario, es un botón que avisa "ya transferí". Lo que acota el daño es que la fila nace "a confirmar" y que Finanzas cuenta lo no confirmado aparte: inflar esto ensucia el panel, no inventa un ingreso |
 | 12 | MEDIO | **`obtenerMuestra` era el único endpoint público sin rate limit**, y cada llamada es una lectura de Firestore | Tope de 60 cada 10 minutos |
 | 13 | MEDIO | **`**/*.js` con 30 días de caché y sin hash en el nombre.** Una corrección del lado del cliente tardaba hasta un mes en llegar a quien ya lo había cacheado — incluido el arreglo del passcode de Zoom de este mismo informe | Los JS y CSS escritos a mano bajan a 1 h en el navegador (con 30 días en el CDN y `stale-while-revalidate`), y `/cartas/assets/**`, que **sí** lleva hash, se queda en 30 días `immutable`. Y se subió el `?v=` de los 4 archivos que cambiaron, en 31 páginas |
+| 14b | ALTO (latente) | **A la CSP Report-Only le faltaban dos orígenes de script, y los dos sostienen el sitio logueado.** `https://www.gstatic.com` —de donde **31 archivos** de `public/` importan el SDK de Firebase como módulo ES— y `https://assets.mediadelivery.net`, que es el reproductor de Bunny que cargan `escuela.js` y `aula-abierta.js`. El día que la política pasara a bloqueante se caían de una vez el login, las aulas, el panel de admin, el checkout (`crearPago` es un callable del SDK) y el video de cada clase. **Lo encontró la auditoría de frontend, abriendo el sitio en un Chrome real**: la consola ya estaba reportando las tres violaciones de `firebase-app.js`, `firebase-auth.js` y `firebase-firestore.js` | Los dos agregados al `script-src` de la Report-Only. Y se hizo además el barrido estático de **todos** los orígenes externos del sitio para no arreglar sólo el que se vio: los estilos (sólo `fonts.googleapis.com`), las fuentes, los `fetch` (sólo nuestras functions), los iframes (`*.mediadelivery.net` cubre `player` e `iframe`) y las imágenes (`http2.mlstatic.com` de Mercado Pago entra por `img-src https:`) ya estaban cubiertos. `www.facebook.com` y los 14 dominios de Amazon son enlaces, no cargas |
 | 14 | MEDIO | **La CSP no bloqueaba nada y tampoco reportaba.** La bloqueante traía sólo `frame-ancestors`, o sea que duplicaba el `X-Frame-Options`; la completa estaba en `Report-Only` **sin `report-uri` ni `report-to`**, así que las violaciones morían en la consola de quien estuviera mirando | Pasaron a bloqueante las cuatro directivas que no pueden romper contenido y sí frenan ataques reales: `object-src 'none'`, `base-uri 'self'`, `form-action` y `frame-ancestors`. Verificado antes: no hay un solo `<form action>`, `<object>`, `<embed>` ni `<base>` en el sitio. El resto sigue en Report-Only — ver *Pendiente*, porque ahí hay un trabajo más grande |
 | 15 | BAJO | **La bitácora escribía en la planilla equivocada.** `SHEETS_SPREADSHEET_BITACORA` **nunca se cargó**, así que caía al respaldo `SHEETS_SPREADSHEET_ID`: todas las custodias desde el 25/11 fueron a la planilla **general**, con el payload completo (DNI, direcciones, datos de nacimiento) y para siempre, porque una planilla no vence. Es justo lo contrario de lo que el comentario del código dice que hace | Ahora lo grita en cada escritura en vez de quedarse callado. **Cargar la variable es tarea de Seba** (ver *Pendiente*) |
 | 16 | BAJO | **`verificarTitulo`: HMAC truncado a 32 bits** sobre un número correlativo y adivinable. Con el tope evadible del #3, eso era enumerable, y lo que se filtraba era nombre, curso y año de cada egresadx | Los nuevos salen de 64 bits. Los de 8 **siguen valiendo**, porque están impresos en el QR de los PDF ya entregados y un diploma cuyo código deja de verificar es un diploma roto |
@@ -301,8 +302,19 @@ no el ruteo de la base.
     pasarla entera a bloqueante no daría protección contra XSS. Hacerlo de verdad
     pide nonces en los `<script>` inline de casi todas las páginas, y los paneles
     son módulos inline de miles de líneas. Es un proyecto, no un parche.
-15. **Un endpoint que reciba los reportes de CSP**, para que la Report-Only sirva
-    de algo. Hoy no reporta a ningún lado.
+15. **Un endpoint que reciba los reportes de CSP**, y esto subió de prioridad por
+    el hallazgo 14b. Sin `report-uri` ni `report-to`, una Report-Only **no se
+    puede usar para lo único que sirve**: saber qué se rompería antes de prender
+    el switch. Las violaciones existen sólo en la consola del navegador de cada
+    visitante y nadie las junta — por eso los dos orígenes faltantes del 14b
+    estuvieron ahí sin que nadie los viera, y por eso los encontró alguien
+    abriendo el sitio en un navegador y no leyendo la configuración. El plan de
+    sacar `'unsafe-inline'` con nonces **depende de poder medir esto**, así que
+    el colector va antes.
+    Nota de diseño para quien lo haga: conviene que el colector **no escriba en
+    Firestore**, sino que deje un `logger.warn` estructurado, con tope por IP y
+    con un límite de tamaño del cuerpo. Es un endpoint público de escritura, y
+    un log acotado es mucho menos superficie que una colección nueva.
 16. **Correr los tests de reglas antes de cada deploy de `firestore.rules`.**
     Están en `C:\dev\scratch\reglas-test`, que es scratch: **conviene moverlos a
     un lugar durable** o se van a perder.

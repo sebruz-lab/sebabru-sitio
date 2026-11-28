@@ -1109,6 +1109,19 @@ volver a romper:
   hash en el nombre: con 30 días, una corrección del lado del cliente tardaba
   un mes en llegar. Al cambiar uno, **subir su `?v=`**. Los de
   `/cartas/assets/**` sí llevan hash y se quedan en 30 días `immutable`.
+- **La CSP bloqueante NO es la Report-Only, y la Report-Only no reporta.** Lo
+  que bloquea hoy son cuatro directivas que no pueden romper contenido
+  (`object-src`, `base-uri`, `form-action`, `frame-ancestors`); la política
+  completa está en `Report-Only` y trae `'unsafe-inline'`, así que contra XSS no
+  aporta. **Antes de pasarla a bloqueante hay que hacer dos cosas**: montar un
+  colector de reportes (hoy no hay `report-uri` ni `report-to`, así que las
+  violaciones mueren en la consola de cada visitante) y recién entonces medir.
+  Le faltaban `https://www.gstatic.com` —de donde 31 archivos importan el SDK de
+  Firebase— y `https://assets.mediadelivery.net` —el reproductor de Bunny—, y
+  prenderla habría volteado el login, las aulas, el panel, el checkout y el
+  video de cada clase. **Un origen externo nuevo pide agregarlo al `script-src`
+  en el mismo commit**, y la forma de verificar es abrir el sitio en un
+  navegador y mirar la consola, no leer el `firebase.json`.
 
 ## OG Tags
 
