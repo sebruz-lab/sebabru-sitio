@@ -1953,3 +1953,25 @@ label.menu-button:focus-visible {
     .yt-play { transition: none; }
     .yt-facade:hover .yt-play, .yt-facade:focus-visible .yt-play { transform: none; }
 }
+
+/* ---------- Las dos tarjetas del podcast (/kit/ y /kit/NN/) ----------
+   Dos reproductores lado a lado en escritorio y uno debajo del otro en el
+   telefono. Existe porque /kit/ pedia esto con .layout-wrapper-special, una
+   clase que solo vive en libros/style.css: /kit/ no carga ese archivo, asi
+   que ahi no aplicaba nada y las dos tarjetas quedaban apiladas en escritorio
+   tambien. Y no se reusa .main-sections porque su media query fuerza DOS
+   columnas en el telefono, que para dos reproductores de video es ilegible. */
+.kit-players {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+.kit-players h3 { text-align: center; }
+/* Los 352px del facade son la altura a lo ancho de la pagina; en media
+   columna queda desproporcionado. La miniatura va en object-fit: cover, asi
+   que recorta y no deforma. */
+.kit-players .yt-facade { height: 240px; }
+@media (max-width: 767px) {
+    .kit-players { grid-template-columns: 1fr; gap: 18px; }
+}
