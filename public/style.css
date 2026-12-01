@@ -790,7 +790,10 @@ iframe { max-width: 100%; border-radius: 8px; border: 1px solid #eee; }
 .formaciones-layout { display: flex; gap: 40px; align-items: center; }
 
 .formaciones-media { flex: 1; width: 100%; max-width: 450px; position: relative; }
-.formaciones-texto { flex: 1; max-height: 60vh; overflow-y: auto; scrollbar-width: none; padding: 20px 0; }
+/* El padding horizontal no es decorativo: desde que esta caja es un panel
+   de vidrio (mas abajo, junto a .subsection) un padding lateral de 0 deja
+   el texto y los titulos pegados al borde del vidrio. */
+.formaciones-texto { flex: 1; max-height: 60vh; overflow-y: auto; scrollbar-width: none; padding: 20px 22px; }
 .formaciones-texto::-webkit-scrollbar { display: none; }
 
 .indicador-scroll {
