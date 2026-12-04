@@ -16,6 +16,7 @@
 
     <link rel="stylesheet" href="../../style.css?v=34">
     <link rel="stylesheet" href="/iconos.css?v=1">
+    <link rel="stylesheet" href="/aviso.css?v=1">
     <style>
         .manual-main { max-width: 980px; margin: 0 auto 120px; padding: 0 24px; box-sizing: border-box; }
         .manual-estado { text-align: center; max-width: 540px; margin: 0 auto; }
@@ -113,6 +114,7 @@
                     <p class="manual-nota">Sesi&oacute;n iniciada como <strong class="manual-email"></strong>. El lector recuerda d&oacute;nde lo dejaste.</p>
                     <div class="manual-botones">
                         <button type="button" class="btn-sutil" data-abrir-ebook data-ga="manual_leer" data-ga-origen="boton"><i class="fa-solid fa-book-open"></i> Leer el manual</button>
+                        <button type="button" data-info="como-se-lee" data-info-titulo="C&oacute;mo se lee" aria-label="C&oacute;mo se lee el manual"></button>
                     </div>
                 </div>
             </div>
@@ -145,7 +147,21 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..400&display=swap">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
     <script src="glifos.js?v=1" defer></script>
-    <script src="lector.js?v=3" defer></script>
+    <script src="lector.js?v=4" defer></script>
+    <script src="/lector-ayuda.js?v=1" defer></script>
+    <script src="/aviso.js?v=1" defer></script>
+    <script>
+        // Los defer de arriba corren antes de DOMContentLoaded, asi que aca
+        // los dos ya estan. Es la MISMA explicacion que muestra la (i) de
+        // adentro del lector: sale de /lector-ayuda.js.
+        document.addEventListener('DOMContentLoaded', function () {
+            if (!window.sbAviso || !window.LectorAyuda) return;
+            window.sbAviso.registrar('como-se-lee', {
+                titulo: window.LectorAyuda.titulo,
+                html: window.LectorAyuda.html({ libro: 'el manual', bloques: true })
+            });
+        });
+    </script>
     <script type="module" src="manual.js?v=1"></script>
     <script src="../../script.js"></script>
 </body>

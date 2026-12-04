@@ -6,7 +6,9 @@
 (function () {
     'use strict';
 
-    var VERSION = '4';
+    var VERSION = '5';
+    // Como nombrar el libro y si el indice tiene bloques, para la ayuda.
+    var AYUDA = { libro: 'el libro', bloques: false };
     var BASE = document.currentScript && document.currentScript.src
         ? new URL('.', document.currentScript.src).href
         : '/tu-identidad-en-el-cielo/ebook/';
@@ -19,6 +21,12 @@
         indice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
         tema: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>',
         pantalla: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+        // La (i) va dibujada en el mismo estilo de linea que las demas: el
+        // glifo macizo de iconos.css desafinaria al lado, y ademas el lector
+        // no carga esa hoja.
+        ayuda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.7v.6"/></svg>',
+        pasoIzq: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>',
+        pasoDer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6l6 6-6 6"/></svg>',
         cerrar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
     };
 
@@ -27,6 +35,7 @@
     var disponibles = [];
     var estado = { abierto: false, cap: -1, pag: 0, pags: 1, W: 0, G: 0, tam: 2, tema: 'papel' };
     var conIndice = false;
+    var conAyuda = false;
     var abridor = null;
     var ignorarClick = false;
     var timerBarras = null;
@@ -130,6 +139,7 @@
                 '<div class="lector-acciones">' +
                     '<button type="button" class="lb lb-letra lb-menos" aria-label="Letra más chica"><small>A</small></button>' +
                     '<button type="button" class="lb lb-letra lb-mas" aria-label="Letra más grande">A</button>' +
+                    '<button type="button" class="lb lb-ayuda" aria-label="Cómo se lee" aria-expanded="false">' + ICONOS.ayuda + '</button>' +
                     '<button type="button" class="lb lb-tema" aria-label="Modo noche">' + ICONOS.tema + '</button>' +
                     '<button type="button" class="lb lb-pantalla" aria-label="Pantalla completa">' + ICONOS.pantalla + '</button>' +
                     '<button type="button" class="lb lb-cerrar" aria-label="Cerrar el libro">' + ICONOS.cerrar + '</button>' +
@@ -148,6 +158,15 @@
                 '<button type="button" class="lb lb-cerrar-indice" aria-label="Cerrar el índice">' + ICONOS.cerrar + '</button></div>' +
                 '<ol></ol>' +
             '</nav>' +
+            '<button type="button" class="lector-paso lector-paso-atras" aria-label="Página anterior">' + ICONOS.pasoIzq + '</button>' +
+            '<button type="button" class="lector-paso lector-paso-adelante" aria-label="Página siguiente">' + ICONOS.pasoDer + '</button>' +
+            '<div class="lector-ayuda" role="dialog" aria-modal="true" aria-label="Cómo se lee" hidden>' +
+                '<div class="ayuda-caja">' +
+                    '<div class="ayuda-cabeza"><h2></h2>' +
+                    '<button type="button" class="lb lb-cerrar-ayuda" aria-label="Cerrar">' + ICONOS.cerrar + '</button></div>' +
+                    '<div class="ayuda-cuerpo"></div>' +
+                '</div>' +
+            '</div>' +
             '<div class="lector-aviso" role="status" aria-live="polite"></div>';
         document.body.appendChild(r);
 
@@ -163,10 +182,15 @@
         el.btnIndice = r.querySelector('.lb-indice');
         el.btnMenos = r.querySelector('.lb-menos');
         el.btnMas = r.querySelector('.lb-mas');
+        el.ayuda = r.querySelector('.lector-ayuda');
+        el.btnAyuda = r.querySelector('.lb-ayuda');
         el.btnTema = r.querySelector('.lb-tema');
         el.btnPantalla = r.querySelector('.lb-pantalla');
 
         if (!document.documentElement.requestFullscreen) el.btnPantalla.hidden = true;
+        // Sin /lector-ayuda.js no hay nada que mostrar: el boton no se dibuja
+        // y el resto del lector no se entera.
+        if (!window.LectorAyuda) el.btnAyuda.hidden = true;
 
         construirIndice();
         aplicarPrefs();
@@ -243,6 +267,11 @@
         el.flujo.style.columnGap = G + 'px';
         el.flujo.style.setProperty('--alto-hoja', el.ventana.clientHeight + 'px');
         estado.W = W; estado.G = G;
+        // Los chevrones de los costados viven en el margen MEDIDO, asi que no
+        // pueden tapar texto. En el celular el margen es de 22px por lado:
+        // ahi no se dibujan.
+        el.raiz.style.setProperty('--margen', ((vw - W) / 2) + 'px');
+        el.raiz.classList.toggle('con-flancos', (vw - W) / 2 >= 72);
         var fin = el.flujo.querySelector('.fin-capitulo');
         var x = fin ? fin.getBoundingClientRect().left - el.flujo.getBoundingClientRect().left : 0;
         estado.pags = Math.max(1, Math.floor((x + 1) / (W + G)) + 1);
@@ -318,12 +347,12 @@
     }
 
     function siguiente() {
-        ocultarBarras();
+        renovarBarras();
         if (estado.pag < estado.pags - 1) mostrarPagina(estado.pag + 1, true);
         else if (estado.cap < disponibles.length - 1) irA(disponibles[estado.cap + 1].id, { fundido: true });
     }
     function anterior() {
-        ocultarBarras();
+        renovarBarras();
         if (estado.pag > 0) mostrarPagina(estado.pag - 1, true);
         else if (estado.cap > 0) irA(disponibles[estado.cap - 1].id, { final: true, fundido: true });
     }
@@ -337,17 +366,29 @@
     }
 
     // ---------- barras, indice, aviso ----------
+    // Con el indice o la ayuda abiertos, las barras quedan fijas. Es UNA
+    // funcion y no dos comparaciones sueltas: la pregunta estaba escrita tres
+    // veces con conIndice solo, y cada cosa nueva que se abra habria que
+    // acordarse de sumarla en los tres lugares.
+    function fijado() { return conIndice || conAyuda; }
     function mostrarBarras(conTimer) {
         el.raiz.classList.remove('barras-ocultas');
         clearTimeout(timerBarras);
-        if (conTimer) timerBarras = setTimeout(function () { if (!conIndice) ocultarBarras(); }, 3500);
+        if (conTimer) timerBarras = setTimeout(function () { if (!fijado()) ocultarBarras(); }, 3500);
     }
     function ocultarBarras() {
         clearTimeout(timerBarras);
-        if (!conIndice) el.raiz.classList.add('barras-ocultas');
+        if (!fijado()) el.raiz.classList.add('barras-ocultas');
     }
     function alternarBarras() {
         if (el.raiz.classList.contains('barras-ocultas')) mostrarBarras(false); else ocultarBarras();
+    }
+    // Pasar de pagina ya no apaga el menu de golpe: si esta a la vista se le
+    // renueva el rato, y si estaba oculto no aparece. Antes siguiente() y
+    // anterior() llamaban ocultarBarras() de entrada, asi que leyendo el menu
+    // practicamente no se veia.
+    function renovarBarras() {
+        if (!el.raiz.classList.contains('barras-ocultas')) mostrarBarras(true);
     }
 
     function marcarIndice() {
@@ -386,6 +427,31 @@
         el.hoja.focus({ preventScroll: true });
     }
 
+    // La explicacion sale de /lector-ayuda.js: el mismo texto y el mismo
+    // dibujo que muestra la (i) de la pagina de entrada.
+    function abrirAyuda() {
+        if (!window.LectorAyuda) return;
+        var cuerpo = el.ayuda.querySelector('.ayuda-cuerpo');
+        if (!cuerpo.innerHTML) {
+            el.ayuda.querySelector('.ayuda-cabeza h2').textContent = window.LectorAyuda.titulo;
+            cuerpo.innerHTML = window.LectorAyuda.html(AYUDA);
+        }
+        conAyuda = true;
+        el.ayuda.hidden = false;
+        el.raiz.classList.add('con-ayuda');
+        el.btnAyuda.setAttribute('aria-expanded', 'true');
+        mostrarBarras(false);
+        el.raiz.querySelector('.lb-cerrar-ayuda').focus({ preventScroll: true });
+    }
+    function cerrarAyuda() {
+        if (!conAyuda) return;
+        conAyuda = false;
+        el.ayuda.hidden = true;
+        el.raiz.classList.remove('con-ayuda');
+        el.btnAyuda.setAttribute('aria-expanded', 'false');
+        el.hoja.focus({ preventScroll: true });
+    }
+
     function avisar(texto) {
         el.aviso.textContent = texto;
         el.aviso.classList.add('visible');
@@ -404,7 +470,11 @@
         el.raiz.querySelector('.lb-cerrar').addEventListener('click', function () { cerrar(false); });
         el.btnIndice.addEventListener('click', function () { if (conIndice) cerrarIndice(); else abrirIndice(); });
         el.raiz.querySelector('.lb-cerrar-indice').addEventListener('click', cerrarIndice);
-        el.raiz.querySelector('.lector-velo').addEventListener('click', cerrarIndice);
+        el.raiz.querySelector('.lector-velo').addEventListener('click', function () { cerrarAyuda(); cerrarIndice(); });
+        el.raiz.querySelector('.lb-cerrar-ayuda').addEventListener('click', cerrarAyuda);
+        el.btnAyuda.addEventListener('click', function () { if (conAyuda) cerrarAyuda(); else abrirAyuda(); });
+        el.raiz.querySelector('.lector-paso-atras').addEventListener('click', anterior);
+        el.raiz.querySelector('.lector-paso-adelante').addEventListener('click', siguiente);
         el.btnPantalla.addEventListener('click', function () { pantallaCompleta(!document.fullscreenElement); });
         el.btnTema.addEventListener('click', function () {
             estado.tema = estado.tema === 'noche' ? 'papel' : 'noche';
@@ -436,22 +506,62 @@
             else alternarBarras();
         });
 
+        // Cuatro caminos al menu, ademas del toque en el tercio central:
+        // dejar el dedo apoyado, deslizar hacia abajo, mover el mouse y la
+        // tecla ?. El centro sigue alternandolo, como siempre.
         var toque = null;
+        var timerRetencion = null;
+        var retuvo = false;
+        function cortarRetencion() { clearTimeout(timerRetencion); timerRetencion = null; }
+        function sordoUnRato() {
+            ignorarClick = true;
+            setTimeout(function () { ignorarClick = false; }, 450);
+        }
         el.hoja.addEventListener('touchstart', function (e) {
             var t = e.changedTouches[0];
             toque = { x: t.clientX, y: t.clientY };
+            retuvo = false;
+            cortarRetencion();
+            timerRetencion = setTimeout(function () {
+                timerRetencion = null;
+                retuvo = true;
+                mostrarBarras(true);
+            }, 400);
+        }, { passive: true });
+        el.hoja.addEventListener('touchmove', function (e) {
+            if (!toque || !timerRetencion) return;
+            var t = e.changedTouches[0];
+            if (Math.abs(t.clientX - toque.x) > 10 || Math.abs(t.clientY - toque.y) > 10) cortarRetencion();
         }, { passive: true });
         el.hoja.addEventListener('touchend', function (e) {
+            cortarRetencion();
             if (!toque) return;
             var t = e.changedTouches[0];
             var dx = t.clientX - toque.x, dy = t.clientY - toque.y;
             toque = null;
+            // La retencion ya mostro el menu: levantar el dedo no hace nada
+            // mas. El rato de sordera se cuenta DESDE QUE SE LEVANTA, porque
+            // el dedo puede quedarse apoyado el tiempo que quiera.
+            if (retuvo) { retuvo = false; sordoUnRato(); return; }
             if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-                ignorarClick = true;
-                setTimeout(function () { ignorarClick = false; }, 450);
+                sordoUnRato();
                 if (dx < 0) siguiente(); else anterior();
+            } else if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.3) {
+                sordoUnRato();
+                if (dy > 0) mostrarBarras(true); else ocultarBarras();
             }
         }, { passive: true });
+
+        // Solo en punteros finos: un toque genera un mousemove sintetico, y
+        // sin esta guarda el menu reaparecia en cada pasada de pagina.
+        if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+            var ultimoMouse = null;
+            el.hoja.addEventListener('mousemove', function (e) {
+                if (ultimoMouse && Math.abs(e.clientX - ultimoMouse.x) < 4 && Math.abs(e.clientY - ultimoMouse.y) < 4) return;
+                ultimoMouse = { x: e.clientX, y: e.clientY };
+                if (!fijado()) mostrarBarras(true);
+            });
+        }
 
         var ultimaRueda = 0;
         el.hoja.addEventListener('wheel', function (e) {
@@ -466,8 +576,13 @@
 
         document.addEventListener('keydown', function (e) {
             if (!estado.abierto) return;
-            if (e.key === 'Escape') { e.preventDefault(); if (conIndice) cerrarIndice(); else cerrar(false); return; }
-            if (conIndice) return;
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                if (conAyuda) cerrarAyuda(); else if (conIndice) cerrarIndice(); else cerrar(false);
+                return;
+            }
+            if (e.key === '?') { e.preventDefault(); if (!conAyuda) abrirAyuda(); return; }
+            if (fijado()) return;
             var enBoton = e.target.closest && e.target.closest('button');
             if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !enBoton)) { e.preventDefault(); siguiente(); }
             else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey && !enBoton)) { e.preventDefault(); anterior(); }
@@ -519,6 +634,7 @@
     function cerrar(desdeHistorial) {
         if (!estado.abierto) return;
         estado.abierto = false;
+        cerrarAyuda();
         cerrarIndice();
         el.raiz.classList.remove('visible');
         setTimeout(function () { if (!estado.abierto) el.raiz.hidden = true; }, 360);

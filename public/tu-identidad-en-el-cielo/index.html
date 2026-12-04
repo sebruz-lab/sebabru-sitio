@@ -18,6 +18,7 @@
 <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
 <link rel="stylesheet" href="../style.css?v=34">
 <link rel="stylesheet" href="/iconos.css?v=1">
+<link rel="stylesheet" href="/aviso.css?v=1">
 
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-GDLRMR5D57"></script>
@@ -154,8 +155,11 @@ input[type="time"] { -webkit-appearance: none; appearance: none; display: block;
 .ebook-texto p { color: var(--curso-text); font-size: 0.92rem; line-height: 1.7; margin: 0 0 12px; }
 .ebook-texto .ebook-nota { font-size: 0.79rem; opacity: 0.8; margin-bottom: 20px; }
 .ebook-texto .btn-clase-gratis { border: 1px solid #fff; cursor: pointer; font-family: inherit; }
+.ebook-botones { display: flex; align-items: center; gap: 4px; }
 @media (max-width: 640px) {
     .ebook-invitacion { flex-direction: column; gap: 34px; text-align: center; }
+    /* text-align no centra los hijos de un flex: hay que decirselo al flex. */
+    .ebook-botones { justify-content: center; }
     .ebook-tapa { width: 170px; }
 }
 /* En la compu, el ebook mas grande y con mas aire. */
@@ -262,9 +266,12 @@ input[type="time"] { -webkit-appearance: none; appearance: none; display: block;
             <h2>Tu identidad en el cielo</h2>
             <p>En este libro queremos compartirte algunos conceptos fundamentales para que puedas entender qué dice de vos tu cielo natal.</p>
             <p class="ebook-nota">El libro completo: la Luna, el Ascendente y el Sol en los doce signos.</p>
-            <button type="button" class="btn-clase-gratis" data-abrir-ebook data-ga="ebook_leer" data-ga-origen="boton">
-                <i class="fa-solid fa-book-open"></i> Leer el libro
-            </button>
+            <div class="ebook-botones">
+                <button type="button" class="btn-clase-gratis" data-abrir-ebook data-ga="ebook_leer" data-ga-origen="boton">
+                    <i class="fa-solid fa-book-open"></i> Leer el libro
+                </button>
+                <button type="button" data-info="como-se-lee" data-info-titulo="Cómo se lee" aria-label="Cómo se lee el libro"></button>
+            </div>
         </div>
     </section>
 
@@ -321,7 +328,21 @@ input[type="time"] { -webkit-appearance: none; appearance: none; display: block;
 
 <script src="../medicion.js?v=3"></script>
 <script src="ebook/glifos.js?v=2" defer></script>
-<script src="ebook/lector.js?v=5" defer></script>
+<script src="ebook/lector.js?v=6" defer></script>
+<script src="/lector-ayuda.js?v=1" defer></script>
+<script src="/aviso.js?v=1" defer></script>
+<script>
+    // Los defer de arriba corren antes de DOMContentLoaded, asi que aca los
+    // dos ya estan. Es la MISMA explicacion que muestra la (i) de adentro del
+    // lector: sale de /lector-ayuda.js.
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!window.sbAviso || !window.LectorAyuda) return;
+        window.sbAviso.registrar('como-se-lee', {
+            titulo: window.LectorAyuda.titulo,
+            html: window.LectorAyuda.html({ libro: 'el libro', bloques: false })
+        });
+    });
+</script>
 
 
 <script>

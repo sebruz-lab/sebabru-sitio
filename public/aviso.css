@@ -1,0 +1,60 @@
+/* =========================================================
+   El boton (i) y su ventanita. Lo maneja aviso.js.
+   Usa los tokens de style.css: --bg-surface, --primary-color,
+   --text-dark, --light-color. Ojo: --text-tenue y --borde NO
+   existen en style.css (viven solo en textos.css), asi que aca
+   no se usan.
+   ========================================================= */
+
+/* inline-flex y no flex: un flex de nivel bloque ocupa todo el ancho y el
+   boton se va a la izquierda aunque el parrafo este centrado. */
+.btn-info {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.9em; height: 1.9em; padding: 0; margin: 0 0 0 0.2em;
+    border: 0; border-radius: 50%; background: none;
+    color: var(--primary-color); font-size: inherit; line-height: 1;
+    cursor: pointer; vertical-align: -0.3em; align-self: center; flex: none;
+    opacity: 0.75; transition: opacity 0.2s ease, background 0.2s ease;
+}
+.btn-info:hover, .btn-info:focus-visible { opacity: 1; background: var(--light-color); outline: none; }
+.btn-info i { width: 1.1em; height: 1.1em; }
+
+.sb-aviso {
+    width: min(92vw, 34rem); max-height: 86vh; padding: 0;
+    border: 1px solid var(--light-color); border-radius: 14px;
+    background: var(--bg-surface); color: var(--text-dark);
+    overflow: auto; overscroll-behavior: contain;
+}
+.sb-aviso::backdrop { background: rgba(7, 7, 10, 0.72); }
+.sb-aviso:focus-visible { outline: none; }
+/* hidden es un display:none del navegador y cualquier regla propia con
+   display se lo come. El titulo se apaga con hidden cuando no hay. */
+.sb-aviso [hidden] { display: none !important; }
+
+.sb-aviso-caja { position: relative; padding: 1.9rem 1.7rem 1.7rem; }
+.sb-aviso-cerrar {
+    position: absolute; top: 0.5rem; right: 0.6rem;
+    width: 2.2rem; height: 2.2rem; padding: 0;
+    border: 0; border-radius: 50%; background: none;
+    color: var(--text-dark); font-size: 1.5rem; line-height: 1;
+    cursor: pointer; opacity: 0.6;
+}
+.sb-aviso-cerrar:hover, .sb-aviso-cerrar:focus-visible { opacity: 1; background: var(--light-color); outline: none; }
+.sb-aviso-titulo {
+    margin: 0 0 1.1rem; padding-right: 2rem;
+    font-size: 1.15rem; font-weight: 350; letter-spacing: 0.06em;
+    text-transform: uppercase; text-align: left; color: var(--dark-color);
+}
+.sb-aviso-cuerpo { font-size: 0.95rem; line-height: 1.75; }
+.sb-aviso-cuerpo p { margin: 0 0 0.9rem; }
+.sb-aviso-cuerpo p:last-child { margin-bottom: 0; }
+.sb-aviso-cuerpo a { color: var(--primary-color); }
+
+/* ---- La explicacion del lector (lector-ayuda.js) ---- */
+.ay-diagrama {
+    margin: 0 0 1.5rem; padding: 0;
+    color: var(--dark-color);
+}
+.ay-lista .ay-item { margin: 0 0 0.85rem; }
+.ay-lista .ay-item:last-child { margin-bottom: 0; }
+.ay-lista .ay-item strong { color: var(--primary-color); font-weight: 500; }

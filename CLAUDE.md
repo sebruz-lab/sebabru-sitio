@@ -1123,6 +1123,67 @@ volver a romper:
   en el mismo commit**, y la forma de verificar es abrir el sitio en un
   navegador y mirar la consola, no leer el `firebase.json`.
 
+## Avisos e indicaciones (la ⓘ)
+
+- **El lector del manual y el del ebook son DOS COPIAS del mismo lector**, sin
+  librería de terceros: `public/escuela/manual/lector.js` + `lector.css` y
+  `public/tu-identidad-en-el-cielo/ebook/lector.js` + `lector.css`. Normalizando
+  saltos de línea los JS difieren en **91 líneas** y los CSS son idénticos hasta
+  la 299. **Todo cambio va en las dos**, y cada una tiene su propio final de
+  línea: el del manual es **CRLF** y el del ebook **LF**. La forma segura de
+  tocarlos es un script que exija que cada anclaje aparezca **una sola vez en
+  cada archivo** y que reponga el final de línea original; después, el control
+  es que el `diff` entre las dos copias siga dando 91 líneas y no más.
+- **La explicación de cómo se navega vive en `public/lector-ayuda.js`, una sola
+  vez.** La usan cuatro pantallas: los dos lectores y las dos páginas de
+  entrada. El dibujo trae su propio `<style>` **adentro del `<svg>`** y se pinta
+  entero con `currentColor`, que es lo que le permite servir en la paleta del
+  lector (papel y noche) y en la oscura del sitio sin tener tres copias del CSS.
+  La animación se apaga con `prefers-reduced-motion`.
+- **El componente `public/aviso.js` + `aviso.css` es el patrón de ayuda del
+  sitio.** Antes no había ninguno: cero `aria-describedby`, cero tooltips, y lo
+  único que se usaba era `title=`, que en un teléfono no existe. Es declarativo:
+  `data-info-texto` para una línea, `<template data-info-cuerpo="clave">` para
+  HTML rico, o `window.sbAviso.registrar(clave, { titulo, html })` para
+  contenido que arma un script. El botón vacío se rellena solo con el ícono.
+- **La clave se llama `data-info` a propósito**: es el mismo nombre que ya usa
+  la calculadora (`C:\dev\tucarta\ui\app.js`, tabla `INFOS` + un `<dialog>`
+  único). Las dos mitades del sitio nombran lo mismo igual.
+- **Es el primer `<dialog>` nativo de `public/`.** Trae el Escape, el atrapado
+  del foco, el fondo y la devolución del foco al botón sin escribir nada; los
+  tres emergentes a mano que hay (`formaciones/emergente.js`, `.modal-overlay`,
+  `.egr-modal`) hacen eso a pulso. Va en el `<body>` y **nunca** adentro de un
+  `.section-container`: ese tiene `transform: scale(1.05)`, y un `transform`
+  convierte al elemento en bloque contenedor de los `position: fixed` de
+  adentro.
+- **Al menú del lector se llega por cinco caminos** (desde el 04/12/2026): el
+  toque en el tercio central, dejar el dedo apoyado 400 ms, deslizar hacia
+  abajo, mover el mouse y la tecla `?`. Antes era solo el toque central, que no
+  estaba escrito en ningún lado. El `mousemove` **solo se escucha en punteros
+  finos** (`(hover: hover) and (pointer: fine)`): un toque genera un
+  `mousemove` sintético y sin esa guarda el menú reaparecía en cada pasada de
+  página.
+- **Pasar de página ya no apaga el menú de golpe.** `siguiente()` y `anterior()`
+  llamaban `ocultarBarras()` de entrada, así que leyendo no se veía nunca; ahora
+  llaman `renovarBarras()`, que le renueva los 3500 ms **solo si estaba a la
+  vista**.
+- **La retención cuenta su rato de sordera desde que se LEVANTA el dedo.** Si
+  se contara desde que dispara, un dedo apoyado dos segundos pasaba de página
+  al soltarlo, porque la ventana de 450 ms ya había vencido.
+- **`fijado()` es una sola función y no dos comparaciones sueltas.** La pregunta
+  "hay algo abierto que deba dejar las barras quietas?" estaba escrita tres
+  veces con `conIndice` solo; con la ayuda son dos banderas, y la próxima cosa
+  que se abra hay que sumarla en un lugar y no en tres.
+- **Los chevrones de los costados viven en el margen MEDIDO**, no a una
+  distancia fija del borde: `paginar()` escribe `--margen` y prende
+  `con-flancos` solo cuando ese margen llega a 72 px. Por eso no pueden tapar
+  texto, y por eso en el celular (22 px de margen) y en el ebook a dos columnas
+  (60 px) simplemente no se dibujan.
+- **Pendiente, segunda tanda**: los avisos adentro de la calculadora (sumar
+  entradas a `INFOS` y darle al `.boton-info` un ícono de verdad en
+  `ui/iconos.js`, que hoy es una `i` tipográfica) y en el resto del sitio. La
+  decisión que falta no es de código: es **dónde** van.
+
 ## OG Tags
 
 Toda página nueva debe incluir estos 6 meta OG en el `<head>`:
