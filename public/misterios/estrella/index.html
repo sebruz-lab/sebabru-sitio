@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f1c">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<title>¿Quién se robó la Estrella de David? · Misterio astrológico</title>
+<link rel="canonical" href="https://sebabru.com/misterios/estrella/">
+<meta name="description" content="Un caso para resolver con astrología: una noche de tormenta, tres minutos de oscuridad y cuatro sospechosxs de Tauro, Leo, Escorpio y Acuario.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sebabru.com/misterios/estrella/">
+<meta property="og:title" content="¿Quién se robó la Estrella de David?">
+<meta property="og:description" content="Un misterio para resolver con astrología.">
+<meta property="og:image" content="https://sebabru.com/misterios/img/estrella-preview.webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="El salón de Casa Saturnia con la vitrina abierta y vacía al fondo y lxs cuatro sospechosxs alrededor de la mesa.">
+<meta property="og:site_name" content="Seba Bru Astrología">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://sebabru.com/misterios/img/estrella-preview.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Visor */
+html,body{margin:0;height:100%;background:#0b0f1c;overflow:hidden}
+#visor{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#escenario{position:relative;width:1920px;height:1080px;flex:none;transform-origin:center center;overflow:hidden;box-shadow:0 0 60px rgba(0,0,0,.5)}
+#escenario>section{position:absolute;inset:0;width:1920px;height:1080px;display:none}
+#escenario>section.activa{display:block}
+#barra{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:center;gap:18px;padding:10px;font:600 15px 'Source Sans 3',Arial,sans-serif;color:#d9bd72;background:linear-gradient(transparent,rgba(11,15,28,.85));opacity:.25;transition:opacity .3s}
+#barra:hover,body.tocando #barra{opacity:1}
+#barra button{font:inherit;color:#141a2e;background:#d9bd72;border:0;border-radius:4px;padding:8px 16px;cursor:pointer}
+#barra button:disabled{opacity:.35;cursor:default}
+#barra button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* Mazo */
+body { font-family: 'Source Sans 3', Arial, sans-serif; color: #1c2238; }
+section { padding: 128px; background: #f6f2e8; color: #1c2238; box-sizing: border-box; }
+section.dark { background: #141a2e; color: #f3efe4; }
+section.apple { background: #9e2219; color: #fbf6ec; }
+h1, h2, h3 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; margin: 0; }
+.eyebrow { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #7d5f18; }
+.dark .eyebrow { color: #d9bd72; }
+.apple .eyebrow { color: #f3d9a0; }
+.hero { font-size: 96px; line-height: 1.02; }
+.title { font-size: 64px; line-height: 1.08; }
+.big { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 44px; line-height: 1.3; margin: 0; }
+.body { margin: 0; font-size: 32px; line-height: 1.45; color: #3d4258; }
+.dark .body { color: #d6d1c3; }
+.small { margin: 0; font-size: 26px; line-height: 1.4; color: #4d5266; }
+.dark .small { color: #c8c3b4; }
+.quote { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 44px; line-height: 1.3; color: #1c2238; }
+.stack { display: flex; flex-direction: column; gap: 28px; }
+.row { display: flex; gap: 72px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; }
+.portrait { width: 420px; height: 560px; object-fit: cover; border-radius: 4px; }
+.who { display: flex; flex-direction: column; gap: 14px; width: 420px; flex: none; }
+.name { font-size: 64px; line-height: 1; }
+.card { background: #ece5d3; padding: 40px; display: flex; flex-direction: column; gap: 16px; }
+.card h3 { font-size: 44px; line-height: 1.1; }
+.qs { margin: 0; padding-left: 56px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 44px; line-height: 1.3; display: flex; flex-direction: column; gap: 28px; }
+.lbl { position: absolute; margin: 0; font-size: 24px; line-height: 1.1; color: #1c2238; }
+.lbl.person { font-weight: 700; font-size: 26px; }
+.lbl.muted { color: #555a6e; }
+.lbl.r { text-align: right; }
+.lbl.c { text-align: center; }
+.fade-up { animation: fadeup 600ms ease-out both; }
+@keyframes fadeup { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+.fragment { opacity: 0; transition: opacity 400ms ease; }
+.fragment.visible { opacity: 1; }
+
+</style>
+</head>
+<body>
+<main id="visor" aria-live="polite">
+<div id="escenario">
+<section id="cover" class="dark">
+<img src="../img/estrella-escena.webp" alt="El salón de Casa Saturnia en el momento en que vuelve la luz, con la vitrina vacía al fondo y lxs cuatro sospechosxs." style="position:absolute; left:760px; top:153px; width:1160px; height:773px; object-fit:cover">
+<div class="stack" style="width:560px; height:824px; justify-content:center">
+<p class="eyebrow">Caso a resolver</p>
+<h1 class="hero" style="color:#ffffff">¿Quién se robó la Estrella de David?</h1>
+<p class="body">Una noche de tormenta, tres minutos de oscuridad y cuatro sospechosxs.</p>
+</div>
+</section>
+<section id="apagon">
+<div class="stack" style="gap:48px">
+<div class="stack" style="gap:16px">
+<p class="eyebrow">Casa Saturnia · 23:40</p>
+<h2 class="title">Tres minutos de oscuridad</h2>
+</div>
+<div class="cols">
+<p class="body">Noche de tormenta. Elena invitó a cenar a cuatro personas y, para la ocasión, sacó de la caja fuerte la Estrella de David de su familia: dos triángulos de oro entrelazados, cubiertos de diamantes. La puso en una vitrina de cristal, al fondo del salón.</p>
+<p class="body">A las 23:40 cae un rayo cerca de la casa y se corta la luz. Tres minutos de oscuridad total: los celulares habían quedado en el guardarropa, porque Elena no quiere pantallas en la mesa. Cuando vuelve la luz, la vitrina está abierta, sin un rasguño. Y vacía.</p>
+</div>
+</div>
+</section>
+<section id="salon" class="dark">
+<div class="stack" style="height:824px; justify-content:center; gap:44px; width:1400px">
+<h2 class="hero" style="color:#ffffff">La Estrella sigue en el salón.</h2>
+<p class="body">Solo unx salió del salón, y volvió enseguida: el mayordomo pasó el apagón entero junto a la única puerta. Después revisó a lxs cuatro sospechosxs, el pasillo y el lavadero. Ningunx la tiene encima.</p>
+<p class="body" style="color:#d9bd72">Nadie dice su signo. Solo sabemos que hay unx de Tauro, unx de Leo, unx de Escorpio y unx de Acuario.</p>
+</div>
+</section>
+<section id="plano">
+<div class="row" style="gap:56px; align-items:center">
+<div style="position:relative; width:1188px; height:756px; flex:none">
+<svg aria-label="Plano del salón visto desde arriba: vitrina vacía en el centro de la pared del fondo y la puerta al pasillo a su derecha con el mayordomo; ventana a la izquierda con Clara; mesa larga en el centro con Elena en la cabecera del fondo, Delfina de pie del lado izquierdo y Matías sentado del lado derecho junto a la fuente de manzanas, que está sobre la mesa de su lado; Carlos adentro, junto a la puerta; estatuas: toro y león a la izquierda, figura con cántaro y águila a la derecha." viewBox="0 0 660 420" width="1188" height="756" style="position:absolute; left:0px; top:0px; width:1188px; height:756px">
+<defs><pattern id="pk" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 14 L14 0" stroke="#e6e0d0" stroke-width="1"/></pattern></defs>
+<rect x="20" y="20" width="620" height="380" fill="#fbf8f1"/>
+<rect x="20" y="20" width="620" height="380" fill="url(#pk)" opacity="0.6"/>
+<path d="M470 20 H20 V100 M20 260 V400 H640 V20 H530" fill="none" stroke="#1c2238" stroke-width="4"/>
+<path d="M20 100 V260" stroke="#7c8db5" stroke-width="4"/>
+<path d="M14 100 V260 M26 100 V260" stroke="#1c2238" stroke-width="1"/>
+<path d="M470 20 A60 60 0 0 0 530 80" fill="none" stroke="#1c2238" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="530" y1="20" x2="530" y2="80" stroke="#1c2238" stroke-width="2"/>
+<rect x="296" y="26" width="68" height="34" fill="#ffffff" stroke="#1c2238" stroke-width="1.5"/>
+<line x1="364" y1="60" x2="388" y2="74" stroke="#1c2238" stroke-width="1.5"/>
+<path d="M330 33 L340 50 L320 50 Z M330 55 L320 38 L340 38 Z" fill="none" stroke="#a9822a" stroke-width="1" stroke-dasharray="2 2"/>
+<g fill="#ffffff" stroke="#8a8578">
+<rect x="34" y="32" width="24" height="24"/><rect x="34" y="300" width="24" height="24"/><rect x="602" y="32" width="24" height="24"/><rect x="602" y="300" width="24" height="24"/>
+</g>
+<rect x="290" y="140" width="80" height="230" rx="6" fill="#d9c7a3" stroke="#6b5530" stroke-width="1.5"/>
+<g fill="#ffffff" stroke="#6b5530" stroke-width="1">
+<rect x="272" y="168" width="14" height="22" rx="3"/><rect x="272" y="218" width="14" height="22" rx="3"/><rect x="272" y="268" width="14" height="22" rx="3"/>
+<rect x="374" y="168" width="14" height="22" rx="3"/><rect x="374" y="218" width="14" height="22" rx="3"/><rect x="374" y="318" width="14" height="22" rx="3"/>
+<rect x="319" y="122" width="22" height="14" rx="3"/>
+</g>
+<g fill="#f4efe4" stroke="#6b5530" stroke-width="0.8">
+<circle cx="306" cy="179" r="8"/><circle cx="306" cy="229" r="8"/><circle cx="306" cy="279" r="8"/><circle cx="306" cy="329" r="8"/>
+<circle cx="354" cy="179" r="8"/><circle cx="354" cy="229" r="8"/><circle cx="354" cy="329" r="8"/><circle cx="330" cy="156" r="8"/>
+</g>
+<rect x="298" y="346" width="16" height="14" fill="#c9a43f" stroke="#6b5530" stroke-width="0.8"/>
+<path d="M306 346 V360 M298 353 H314" stroke="#6b5530" stroke-width="0.8"/>
+<circle cx="345" cy="355" r="12" fill="#ffffff" stroke="#6b5530" stroke-width="1.2"/>
+<g fill="#b3261e"><circle cx="340" cy="351" r="4"/><circle cx="349" cy="350" r="4"/><circle cx="344" cy="359" r="4"/><circle cx="351" cy="358" r="3.5"/></g>
+<line x1="358" y1="357" x2="466" y2="357" stroke="#1c2238" stroke-width="0.8"/>
+<g fill="#1c2238"><circle cx="96" cy="190" r="10"/><circle cx="262" cy="330" r="10"/><circle cx="400" cy="329" r="10"/><circle cx="560" cy="100" r="10"/></g>
+<g fill="#ffffff" stroke="#5a5f73" stroke-width="1.5"><circle cx="500" cy="34" r="8"/><circle cx="330" cy="104" r="8"/></g>
+</svg>
+<p class="lbl c" style="left:780px; top:1px; width:240px">Puerta al pasillo</p>
+<p class="lbl r" style="left:258px; top:40px; width:260px">Vitrina abierta<br>y vacía</p>
+<p class="lbl" style="left:58px; top:475px; width:140px">Ventana</p>
+<p class="lbl" style="left:119px; top:64px; width:100px">Toro</p>
+<p class="lbl" style="left:119px; top:547px; width:100px">León</p>
+<p class="lbl r" style="left:847px; top:108px; width:280px">Figura con cántaro</p>
+<p class="lbl r" style="left:949px; top:547px; width:120px">Águila</p>
+<p class="lbl" style="left:846px; top:612px; width:200px">Fuente de<br>manzanas</p>
+<p class="lbl person" style="left:202px; top:329px; width:120px">Clara</p>
+<p class="lbl person r" style="left:303px; top:581px; width:140px">Delfina</p>
+<p class="lbl person c" style="left:650px; top:532px; width:140px">Matías</p>
+<p class="lbl person r" style="left:839px; top:167px; width:140px">Carlos</p>
+<p class="lbl muted r" style="left:718px; top:46px; width:160px">Mayordomo</p>
+<p class="lbl muted" style="left:619px; top:172px; width:100px">Elena</p>
+</div>
+<div class="stack" style="gap:28px">
+<p class="eyebrow">El plano</p>
+<h2 class="title">El salón visto desde arriba</h2>
+<p class="small">Así quedó cada unx cuando volvió la luz.</p>
+<p class="small">Hay cuatro estatuas de mármol: un toro, un león, un águila y una figura que vierte agua de un cántaro.</p>
+<p class="small">Sobre la mesa: el paquete dorado que trajo Delfina y la fuente de manzanas.</p>
+</div>
+</div>
+</section>
+<section id="delfina">
+<div class="row" style="align-items:center; height:824px">
+<div class="who">
+<img class="portrait" src="../img/estrella-delfina.webp" alt="Delfina, de vestido dorado, levanta una copa de champán.">
+<h2 class="name">Delfina</h2>
+<p class="small">De pie, junto a la mesa</p>
+</div>
+<p class="quote">«¡Esperen, que me baja la presión! Una silla… no, mejor me quedo de pie. Yo estaba brindando por Elena y sentí que todo se apagaba justo sobre mí. Grité, pedí que alguien me sostuviera, fue terrible. Lo mismo me pasó en mis quince: se cortó la luz en pleno vals y terminé bailando con velas, todo el mundo mirándome, fue hermoso. Yo sé que van a sospechar porque la pedí prestada la estrella para unas fotos que me quería sacar, pero yo les voy a demostrar quién es el verdadero ladrón, así que nadie se mueve hasta que yo diga.»</p>
+</div>
+</section>
+<section id="clara">
+<div class="row" style="align-items:center; height:824px">
+<div class="who">
+<img class="portrait" src="../img/estrella-clara.webp" alt="Clara, de vestido bordó, de brazos cruzados junto a la ventana y el león de mármol.">
+<h2 class="name">Clara</h2>
+<p class="small">Junto a la ventana</p>
+</div>
+<p class="quote">«Esa estrella era de mi abuela antes de ser de Elena. En esta familia todxs lo saben y nadie lo dice en la mesa; yo lo digo. ¿Si la quiero? Claro. Pero el día que la recupere va a ser delante de todxs, no a escondidas. Cuando se apagó todo me quedé junto a la ventana: a oscuras no me hace falta ver. Y ya que estamos, digo lo que nadie dice: Carlos conoce esta casa de memoria. La instalación eléctrica se la hizo él.»</p>
+</div>
+</section>
+<section id="ramiro">
+<div class="row" style="align-items:center; height:824px">
+<div class="who">
+<img class="portrait" src="../img/estrella-carlos.webp" alt="Carlos, de traje gris, cerca de la puerta, mira por encima del hombro.">
+<h2 class="name">Carlos</h2>
+<p class="small">Junto a la puerta</p>
+</div>
+<p class="quote">«Apenas se cortó salí a revisar el tablero, que está en el lavadero, al fondo del pasillo. Yo mejor que nadie sabía qué problemas podría haber porque hice la instalación. Siempre tengo un plan B: le puse un protector de tensión. Cayó el rayo, saltó el protector y eso es todo: a los tres minutos reconecta solo. Volví en seguida a avisar. De la joya no sé nada, ni idea. Cuando volvió la luz y empezaron los gritos pensé en irme sin saludar. Si sigo acá es porque el mayordomo no me deja salir.»</p>
+</div>
+</section>
+<section id="matias">
+<div class="row" style="align-items:center; height:824px">
+<div class="who">
+<img class="portrait" src="../img/estrella-matias.webp" alt="Matías, de saco de tweed, sentado y relajado en su silla, con la mano apoyada en una fuente de manzanas rojas.">
+<h2 class="name">Matías</h2>
+<p class="small">Sentado a la mesa</p>
+</div>
+<p class="quote">«Yo no me moví de mi silla en toda la noche. Estaba demasiado cómodo para andar a los tumbos. Se cortó la luz y seguí con lo mío: el pan todavía tibio, el queso, el vino. A oscuras las cosas se disfrutan más, ¿no les pasa? La textura, el sabor. La vista está sobrevalorada. Lo único que me molesta es el escándalo: se arruinó una cena preciosa.»</p>
+</div>
+</section>
+<section id="mayordomo">
+<div class="stack" style="gap:56px">
+<div class="stack" style="gap:16px">
+<p class="eyebrow">Pista 1</p>
+<h2 class="title">Lo que oyó el mayordomo en la oscuridad</h2>
+<p class="body">Estaba junto a la única puerta. Oyó tres cosas.</p>
+</div>
+<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:40px">
+<div class="card fragment">
+<h3>Alguien que sale</h3>
+<p class="body">Le pidió paso y salió apurado. Lo oyó tropezar en el pasillo. Volvió enseguida, avisando: «Es el protector, la luz vuelve sola».</p>
+</div>
+<div class="card fragment">
+<h3>Una voz</h3>
+<p class="body">No paró ni un segundo, desde la mesa, entre gritos y pedidos de auxilio.</p>
+</div>
+<div class="card fragment">
+<h3>Pasos lentos</h3>
+<p class="body">«Se distinguían claramente de las voces y las corridas en el pasillo. No sabría decir de dónde vienen, pero lo que puedo asegurar es que eran lentos, se movían sin ningún apuro. Pasos, pasos, un roce extraño, y de nuevo pasos.»</p>
+</div>
+</div>
+</div>
+</section>
+<section id="pestillo" class="dark">
+<div class="stack" style="height:824px; justify-content:center; gap:44px; width:1400px">
+<p class="eyebrow">Pista 2</p>
+<h2 class="hero" style="color:#ffffff">El pestillo de la vitrina es chiquito y duro.</h2>
+<p class="big" style="color:#e8d6a6">Elena dice que ni ella lo abre sin mirar. Esta vez lo abrieron a oscuras, sin forzarlo y sin hacer ruido.</p>
+</div>
+</section>
+<section id="manzanas" class="apple">
+<div class="stack" style="height:824px; justify-content:center; gap:44px; width:1400px">
+<p class="eyebrow">Pista 3</p>
+<h2 class="hero" style="color:#fbf6ec">Antes del apagón, la fuente de manzanas estaba en el centro de la mesa.</h2>
+<p class="big" style="color:#fbf6ec">En toda la noche, nadie comió una manzana.</p>
+</div>
+</section>
+<section id="resolver">
+<div class="stack" style="gap:56px">
+<div class="stack" style="gap:16px">
+<p class="eyebrow">A resolver</p>
+<h2 class="title">Cuatro preguntas</h2>
+</div>
+<ol class="qs">
+<li>¿De qué signo es cada unx? Fundamentalo con lo que dice y con cómo lo dice.</li>
+<li>¿Quién se llevó la Estrella? ¿Cómo pudo hacerlo a oscuras?</li>
+<li>¿Dónde está ahora? Mirá la escena y el plano.</li>
+<li>Para pensar: ¿qué tienen que ver las cuatro estatuas con lxs cuatro sospechosxs?</li>
+</ol>
+</div>
+</section>
+<section id="escena" class="dark">
+<img src="../img/estrella-escena.webp" alt="El salón en el momento en que vuelve la luz: la vitrina abierta y vacía al fondo; Clara de bordó junto a la ventana y el león; Delfina de dorado, de pie, brindando, con un paquete dorado sobre la mesa; Matías sentado, con la mano sobre la fuente de manzanas; Carlos cerca de la puerta; el mayordomo contra la puerta; estatuas de un toro, un águila y una figura que vierte agua de un cántaro." style="position:absolute; left:150px; top:0px; width:1620px; height:1080px; object-fit:cover">
+</section>
+</div>
+</main>
+<nav id="barra" aria-label="Navegación">
+<button id="ant" type="button" aria-label="Anterior">← Anterior</button>
+<span id="cuenta">1 / 13</span>
+<button id="sig" type="button" aria-label="Siguiente">Siguiente →</button>
+</nav>
+<script>
+(function(){
+const esc=document.getElementById('escenario');
+const placas=[...esc.children];
+const ant=document.getElementById('ant'),sig=document.getElementById('sig'),cuenta=document.getElementById('cuenta');
+let i=0;
+function escalar(){const s=Math.min(innerWidth/1920,innerHeight/1080);esc.style.transform='scale('+s+')';}
+function frags(p){return [...p.querySelectorAll('.fragment')];}
+function mostrar(n,desdeAtras){
+  i=Math.max(0,Math.min(placas.length-1,n));
+  placas.forEach((p,k)=>p.classList.toggle('activa',k===i));
+  frags(placas[i]).forEach(f=>f.classList.toggle('visible',!!desdeAtras));
+  cuenta.textContent=(i+1)+' / '+placas.length;
+  ant.disabled=i===0; sig.disabled=i===placas.length-1&&frags(placas[i]).every(f=>f.classList.contains('visible'));
+  history.replaceState(null,'','#'+(i+1));
+}
+function adelante(){
+  const oculto=frags(placas[i]).find(f=>!f.classList.contains('visible'));
+  if(oculto){oculto.classList.add('visible');mostrar_estado();return;}
+  if(i<placas.length-1)mostrar(i+1,false);
+}
+function atras(){
+  const vis=frags(placas[i]).filter(f=>f.classList.contains('visible'));
+  if(vis.length){vis[vis.length-1].classList.remove('visible');mostrar_estado();return;}
+  if(i>0)mostrar(i-1,true);
+}
+function mostrar_estado(){ant.disabled=i===0&&!frags(placas[i]).some(f=>f.classList.contains('visible'));sig.disabled=i===placas.length-1&&frags(placas[i]).every(f=>f.classList.contains('visible'));}
+ant.onclick=e=>{e.stopPropagation();atras();};
+sig.onclick=e=>{e.stopPropagation();adelante();};
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();adelante();}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();atras();}
+  else if(e.key==='Home')mostrar(0);
+  else if(e.key==='End')mostrar(placas.length-1,true);
+});
+document.getElementById('visor').addEventListener('click',e=>{(e.clientX<innerWidth/3)?atras():adelante();});
+let x0=null;
+addEventListener('touchstart',e=>{x0=e.touches[0].clientX;document.body.classList.add('tocando');},{passive:true});
+addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40){dx<0?adelante():atras();}x0=null;},{passive:true});
+addEventListener('resize',escalar);
+escalar();
+const h=parseInt(location.hash.slice(1),10);
+mostrar(isNaN(h)?0:h-1,false);
+})();
+</script>
+</body>
+</html>
