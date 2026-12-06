@@ -42,6 +42,27 @@ const OPCIONES_PAGO = [
     'En 10 cuotas mensuales',
 ];
 
+// De donde salio esta persona, contado por ella. Es el dato que la utm no
+// puede dar: la utm dice por que link entro, no que la decidio.
+//
+// OJO: esta lista esta escrita DOS VECES, aca y en functions/index.js
+// (COMO_LLEGO_OPCIONES). Son dos mundos distintos y no hay forma de
+// compartirla; el servidor valida contra su copia, asi que un texto que no
+// coincida al byte es un 400 y una inscripcion perdida. Si se toca una,
+// tocar la otra.
+const OPCIONES_COMO_LLEGO = [
+    'Instagram (publicación)',
+    'Instagram (historia o mensaje)',
+    'YouTube',
+    'Podcast (Spotify u otra app)',
+    'Google',
+    'Recomendación de alguien',
+    'Comunidad de WhatsApp',
+    'Mail o newsletter',
+    'Ya había hecho una consulta o curso',
+    'Otro',
+];
+
 function opciones(lista) {
     return lista.map((o) => {
         const valor = Array.isArray(o) ? o[0] : o;
@@ -122,6 +143,22 @@ export function crearFormulario(formId, opts) {
                 <select id="${id('inp-forma-pago')}" data-campo="formaPago" required>
                     <option value="" selected disabled>Elegí una opción</option>
                         ${opciones(OPCIONES_PAGO)}
+                </select>
+            </div>
+
+            <!-- COMO LLEGO
+                 No es obligatoria: no lleva el atributo required y la opcion
+                 vacia no lleva disabled, al contrario de los tres
+                 desplegables de arriba. Las dos cosas son a proposito: quien
+                 no quiera contestar se inscribe igual, y quien eligio algo
+                 por error puede volver a dejarlo sin contestar.
+                 (Sin acentos graves en este comentario: esta adentro de una
+                 plantilla de texto de JS y cortarian la cadena.) -->
+            <div class="form-group">
+                <label for="${id('inp-como-llego')}">¿Cómo llegaste? <span class="opcional">(opcional)</span></label>
+                <select id="${id('inp-como-llego')}" data-campo="comoLlegaste">
+                    <option value="" selected>Elegí una opción</option>
+                        ${opciones(OPCIONES_COMO_LLEGO)}
                 </select>
             </div>
 

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="/origen.js?v=2"></script>
+<script src="/origen.js?v=3"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Luna Negra: Lilith en la carta natal | Libro y seminario</title>
@@ -1512,7 +1512,7 @@ html, body { margin: 0; padding: 0; background: #000; }
         </footer>
 </div>
 
-<script src="../medicion.js?v=3"></script>
+<script src="../medicion.js?v=4"></script>
 <script src="../recorrido.js?v=2"></script>
 <script type="module" src="/calc-lunacion.js?v=2"></script>
 
@@ -1574,6 +1574,14 @@ html, body { margin: 0; padding: 0; background: #000; }
                     });
                     const data = await res.json();
                     if (data.init_point) {
+                        // medicion.js ya anoto la compra al hacer clic, con el
+                        // precio que estaba escrito en el boton. Esto lo
+                        // reemplaza por el que cobro el servidor, que es el
+                        // unico que no puede quedar viejo.
+                        window.sbCompraPendiente?.({
+                            producto: 'libro-lilith', nombre: 'Libro Luna Negra', metodo: 'mp',
+                            value: data.precio, currency: data.moneda,
+                        });
                         window.location.href = data.init_point;
                     } else {
                         throw new Error('Sin init_point');
@@ -1827,6 +1835,12 @@ html, body { margin: 0; padding: 0; background: #000; }
             loadingLilith.style.display = 'flex';
             try {
                 const result = await crearPago({ cursoId: CURSO.id, cursoNombre: CURSO.nombre, codigoDescuento: codigoAplicado?.codigo || null, regalo, origen: window.sbOrigen?.() || null });
+                // El precio del servidor manda sobre el que leyo medicion.js
+                // de la pantalla: es el que aplico el cupon de verdad.
+                window.sbCompraPendiente?.({
+                    producto: CURSO.id, nombre: CURSO.nombre, metodo: 'mp', regalo,
+                    value: result.data.precio, currency: result.data.moneda,
+                });
                 window.location.href = result.data.init_point;
             } catch (err) {
                 loadingLilith.style.display = 'none';
@@ -1851,7 +1865,13 @@ html, body { margin: 0; padding: 0; background: #000; }
                     body: JSON.stringify({ data: { cursoId: CURSO.id, cursoNombre: CURSO.nombre, codigoDescuento: codigoAplicado?.codigo || null, regalo: !!regalo, origen: window.sbOrigen?.() || null } })
                 });
                 const data = await response.json();
-                if (data.result?.approve_url) { window.location.href = data.result.approve_url; }
+                if (data.result?.approve_url) {
+                    window.sbCompraPendiente?.({
+                        producto: CURSO.id, nombre: CURSO.nombre, metodo: 'paypal', regalo: !!regalo,
+                        value: data.result.precio, currency: data.result.moneda,
+                    });
+                    window.location.href = data.result.approve_url;
+                }
                 else { throw new Error(data.error?.message || 'No se pudo crear el pago.'); }
             } catch (err) {
                 loadingLilith.style.display = 'none';

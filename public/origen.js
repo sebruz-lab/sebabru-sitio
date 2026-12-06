@@ -1,11 +1,36 @@
 // Origen de la visita: si se llega al sitio con utm_source / utm_medium /
 // utm_campaign o gclid en la direccion, se guardan (con la pagina de
-// llegada y la fecha) por 60 dias. Cada pago o pedido los manda al
-// servidor con window.sbOrigen(), y se ven en /escuela/admin -> Compras.
-// Una visita nueva con parametros reemplaza a la anterior.
+// llegada y la fecha) por 30 dias. Cada pago, inscripcion o suscripcion los
+// manda al servidor con window.sbOrigen(), y se ven en la planilla, en el
+// padron y en /escuela/admin -> Compras.
+//
+// SE GUARDA LA PRIMERA, NO LA ULTIMA (decision de Seba del 05/12/2026).
+// Hasta esa fecha eran 60 dias y cada visita con parametros pisaba a la
+// anterior, asi que una compra quedaba atribuida al ultimo clic -- que casi
+// siempre es el mailing o un link propio, o sea el canal que ya tenia a esa
+// persona, no el que la trajo. Ahora manda el primero: lo que se quiere
+// saber es que la descubrio.
+//
+// La contracara, para tenerla a la vista: quien llego por Instagram hace
+// veinte dias y hoy entra por el mailing queda atribuido a Instagram. Eso es
+// lo que significa "la primera", no un error.
 (function () {
     var CLAVE = 'sb_origen';
-    var DIAS = 60;
+    var DIAS = 30;
+
+    // Lo guardado, si todavia esta vigente. Una sola cuenta de los 30 dias
+    // para las dos cosas que la necesitan (decidir si se pisa, y contestarle
+    // a quien pregunta): con dos cuentas separadas, cambiar una y olvidarse
+    // de la otra dejaria un origen que no se puede leer pero tampoco se
+    // reemplaza, o sea una atribucion muerta para siempre.
+    function vigente() {
+        try {
+            var o = JSON.parse(localStorage.getItem(CLAVE) || 'null');
+            if (!o || !o.fecha || Date.now() - Date.parse(o.fecha) > DIAS * 864e5) return null;
+            return o;
+        } catch (e) { return null; }
+    }
+
     try {
         var q = new URLSearchParams(window.location.search);
         var o = {
@@ -14,7 +39,8 @@
             campaign: q.get('utm_campaign'),
             gclid: q.get('gclid')
         };
-        if (o.source || o.medium || o.campaign || o.gclid) {
+        // Si ya hay uno vigente no se toca: el primero es el que vale.
+        if ((o.source || o.medium || o.campaign || o.gclid) && !vigente()) {
             o.landing = window.location.pathname;
             o.fecha = new Date().toISOString();
             var limpio = {};
@@ -23,12 +49,44 @@
         }
     } catch (e) { /* sin localStorage: no se guarda el origen */ }
 
-    window.sbOrigen = function () {
+    window.sbOrigen = vigente;
+})();
+
+// LA COMPRA QUE EMPEZO Y TODAVIA NO VOLVIO
+//
+// Quien aprieta "Pagar" se va del sitio: la compra se confirma recien cuando
+// vuelve, en otra pagina, y para entonces no queda nada de lo que estaba
+// mirando. Esto deja anotado que se vendio y por cuanto, y la pagina de
+// vuelta lo levanta para mandar el `purchase` de GA4 con su monto.
+//
+// Estaba adentro de medicion.js, que solo cargan las paginas de venta
+// (/lilith, /linaje y las de /carta-natal/): los checkouts de los cursos
+// -- /escuela/abierta/ y las aulas -- no lo cargan, asi que no anotaban nada
+// y el `purchase` llegaba sin `value`. Eso es lo que hacia que GA4 informara
+// $0 de ingresos. Vive aca porque origen.js es el unico JS que cargan TODAS
+// las paginas, y porque es el mismo tema: de donde salio y cuanto valio.
+//
+// El monto lo dice el SERVIDOR, en la respuesta de crearPago /
+// crearPagoPaypal / crearPagoLibro. No se calcula en el navegador: el
+// servidor es el unico que aplico el cupon.
+(function () {
+    window.sbCompraPendiente = function (datos) {
         try {
-            var o = JSON.parse(localStorage.getItem(CLAVE) || 'null');
-            if (!o || !o.fecha || Date.now() - Date.parse(o.fecha) > DIAS * 864e5) return null;
-            return o;
-        } catch (e) { return null; }
+            var d = datos || {};
+            localStorage.setItem('sb_compra_pendiente', JSON.stringify({
+                producto: d.producto || '',
+                nombre: d.nombre || d.producto || '',
+                value: d.value || 0,
+                currency: d.currency || 'ARS',
+                metodo: d.metodo || '',
+                regalo: !!d.regalo,
+                // Un id propio, para el caso en que la vuelta no traiga
+                // ninguno del medio de pago: sirve para no medir dos veces la
+                // misma compra si la persona recarga la pagina de gracias.
+                id: d.id || ('pend_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
+                t: Date.now()
+            }));
+        } catch (e) { /* sin localStorage: la compra se mide igual, sin monto */ }
     };
 })();
 

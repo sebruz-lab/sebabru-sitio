@@ -27,6 +27,7 @@ window.EGRESADXS = [
     { nombre: "Camelia Rud" },
     { nombre: "Florencia Dyszel" },
     { nombre: "Florencia Rodriguez Cheula" },
+    { nombre: "Gustavo Ferro" },
     { nombre: "Lila Vrinda Rubi" },
     { nombre: "Lucia Miglietta" },
     { nombre: "María Gabriela Luppi" },

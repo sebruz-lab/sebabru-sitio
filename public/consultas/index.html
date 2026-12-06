@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="/origen.js?v=2"></script>
+<script src="/origen.js?v=3"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual">
 <title>Consultas | Seba Bru</title>
@@ -174,7 +174,7 @@ html, body { margin: 0; padding: 0; background: #000; }
     </section>
 </main>
 
-<script src="../medicion.js?v=3"></script>
+<script src="../medicion.js?v=4"></script>
 
 <script>
 // El formulario vive en formulario.html (asi es el mismo que el del home) y
@@ -186,6 +186,49 @@ html, body { margin: 0; padding: 0; background: #000; }
         if (e.origin !== location.origin || !e.data || !e.data.sbAlto) return;
         marco.style.height = (e.data.sbAlto + 8) + 'px';
     });
+})();
+
+// LA CONSULTA PAGADA
+//
+// Mercado Pago manda para aca con ?pago=ok cuando el pago salio bien (ver
+// VUELTA_PAGO en functions/index.js), y hasta el 05/12/2026 eso no disparaba
+// ningun evento: un pago confirmado que no se medía en ningun lado.
+//
+// El monto lo anoto el formulario al arrancar el pago, con el precio que le
+// dio el servidor. El mismo candado que usan gracias.html y /lilith/pedido/:
+// no se mide dos veces el mismo pago aunque se recargue la pagina, y GA4
+// ademas descarta los `purchase` repetidos con el mismo transaction_id.
+(function () {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('pago') !== 'ok') return;
+    // Si el estado viene y no es aprobado, no hubo venta.
+    const estado = params.get('status') || params.get('collection_status');
+    if (estado && estado !== 'approved') return;
+
+    let pend = null;
+    try { pend = JSON.parse(localStorage.getItem('sb_compra_pendiente') || 'null'); } catch (e) {}
+    if (pend && Date.now() - pend.t > 6 * 3600 * 1000) pend = null;
+
+    const id = params.get('payment_id') || params.get('collection_id') || (pend && pend.id);
+    if (!id) return;
+
+    try {
+        const medidas = JSON.parse(localStorage.getItem('sb_compras_medidas') || '[]');
+        if (medidas.includes(id)) return;
+        medidas.push(id);
+        localStorage.setItem('sb_compras_medidas', JSON.stringify(medidas.slice(-20)));
+        localStorage.removeItem('sb_compra_pendiente');
+    } catch (e) {}
+
+    const item = { item_id: 'consulta', item_name: 'Consulta astrológica', quantity: 1 };
+    const p = {
+        transaction_id: id, producto: 'consulta',
+        metodo: (pend && pend.metodo) || '', items: [item],
+    };
+    // Sin monto se manda igual, sin `value`: una compra sin plata se cuenta,
+    // un `value: 0` miente.
+    if (pend && pend.value) { p.value = pend.value; p.currency = pend.currency; item.price = pend.value; }
+    if (window.gtag) gtag('event', 'purchase', p);
 })();
 </script>
 </body>

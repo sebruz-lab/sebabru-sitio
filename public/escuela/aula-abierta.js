@@ -382,6 +382,17 @@ function insertarCheckout(slug, primera, funcs) {
   btnCod?.addEventListener('click', aplicarCodigo);
   inp?.addEventListener('keydown', e => { if (e.key === 'Enter') aplicarCodigo(); });
 
+  // El precio que la persona esta viendo, para el evento `begin_checkout`:
+  // se manda antes de que el servidor conteste, asi que es lo unico que se
+  // sabe en ese momento. Para la compra confirmada NO se usa esto -- ahi
+  // manda el `precio` que devuelve el servidor, que es el unico que
+  // revalido el cupon.
+  const conDescuento = (base, decimales) => {
+    const d = codigoAplicado?.descuento || 0;
+    const n = base * (1 - d / 100);
+    return decimales ? Number(n.toFixed(2)) : Math.round(n);
+  };
+
   const crearPagoFn = httpsCallable(funcs, 'crearPago');
   document.getElementById('btn-pagar-mp')?.addEventListener('click', async (ev) => {
     // El candado del boton. Sin esto, tres clics son tres llamadas a
@@ -390,12 +401,18 @@ function insertarCheckout(slug, primera, funcs) {
     const btn = ev.currentTarget;
     if (btn.disabled) return;
     btn.disabled = true;
-    if (window.gtag) window.gtag('event', 'begin_checkout', { curso: slug, metodo: 'mp' });
+    if (window.gtag) window.gtag('event', 'begin_checkout', { curso: slug, metodo: 'mp', value: conDescuento(info.ars), currency: 'ARS' });
     const loading = document.getElementById('loading-pago-aula') || crearLoadingOverlay();
     loading.style.display = 'flex';
     marcarCheckoutIniciado();
     try {
       const result = await crearPagoFn({ cursoId: slug, cursoNombre: info.nombre, codigoDescuento: codigoAplicado?.codigo || null, origen: window.sbOrigen?.() || null });
+      // Queda anotado que se vendio y por cuanto: la persona se va del sitio
+      // y la pagina de gracias lo levanta para medir la compra con su monto.
+      window.sbCompraPendiente?.({
+        producto: slug, nombre: info.nombre, metodo: 'mp',
+        value: result.data.precio, currency: result.data.moneda,
+      });
       window.location.href = result.data.init_point;
     } catch (err) {
       loading.style.display = 'none';
@@ -408,7 +425,7 @@ function insertarCheckout(slug, primera, funcs) {
     const btn = ev.currentTarget;
     if (btn.disabled) return;
     btn.disabled = true;
-    if (window.gtag) window.gtag('event', 'begin_checkout', { curso: slug, metodo: 'paypal' });
+    if (window.gtag) window.gtag('event', 'begin_checkout', { curso: slug, metodo: 'paypal', value: conDescuento(info.usd, true), currency: 'USD' });
     const loading = document.getElementById('loading-pago-aula') || crearLoadingOverlay();
     loading.querySelector('p').textContent = 'Preparando tu pago con PayPal...';
     loading.style.display = 'flex';
@@ -422,7 +439,13 @@ function insertarCheckout(slug, primera, funcs) {
         body: JSON.stringify({ data: { cursoId: slug, cursoNombre: info.nombre, codigoDescuento: codigoAplicado?.codigo || null, regalo: false, origen: window.sbOrigen?.() || null } })
       });
       const data = await response.json();
-      if (data.result?.approve_url) { window.location.href = data.result.approve_url; }
+      if (data.result?.approve_url) {
+        window.sbCompraPendiente?.({
+          producto: slug, nombre: info.nombre, metodo: 'paypal',
+          value: data.result.precio, currency: data.result.moneda,
+        });
+        window.location.href = data.result.approve_url;
+      }
       else { throw new Error(data.error?.message || 'No se pudo crear el pago.'); }
     } catch (err) {
       loading.style.display = 'none';

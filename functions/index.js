@@ -1518,7 +1518,14 @@ exports.crearPago = functions.https.onRequest(async (req, res) => {
     });
 
     functions.logger.info('Preferencia creada OK', { preferenceId: result.id });
-    return res.status(200).json({ result: { init_point: result.init_point } });
+    // El precio viaja de vuelta para que la pagina pueda medir la compra con
+    // su monto real. Lo decide el servidor, igual que el nombre de lo que se
+    // vende: es el unico que aplico el cupon. Antes el `value` del evento
+    // `purchase` de GA4 salia de lo que la pagina hubiera guardado en
+    // localStorage, y en los checkouts de cursos nadie lo guardaba, asi que
+    // el informe de ingresos marcaba $0. No expone nada: es el importe que la
+    // persona esta viendo en pantalla.
+    return res.status(200).json({ result: { init_point: result.init_point, precio, moneda: 'ARS' } });
 
   } catch (error) {
     functions.logger.error('Error en crearPago:', { message: error.message, stack: error.stack });
@@ -2070,7 +2077,11 @@ exports.crearPagoPaypal = functions.https.onRequest(async (req, res) => {
     const approveLink = order.links?.find(l => l.rel === 'payer-action' || l.rel === 'approve');
     if (!approveLink) throw new Error('PayPal no devolvio link de aprobacion: ' + JSON.stringify(order.links));
     functions.logger.info('Orden PayPal creada', { orderId: order.id });
-    return res.status(200).json({ result: { approve_url: approveLink.href } });
+    // Mismo motivo que en crearPago: el monto, para medir la compra. Va como
+    // numero (precioUsd es el string de dos decimales que pide PayPal).
+    return res.status(200).json({
+      result: { approve_url: approveLink.href, precio: Number(precioUsd), moneda: 'USD' },
+    });
 
   } catch (error) {
     functions.logger.error('Error en crearPagoPaypal:', { message: error.message });
@@ -2099,6 +2110,12 @@ exports.crearPagoLibro = functions.https.onRequest(async (req, res) => {
     return res.status(429).json({ error: 'Demasiados intentos. Probá de nuevo en unos minutos.' });
   }
 
+  // El precio del libro por Mercado Pago, en un solo lugar: se cobra aca y se
+  // devuelve abajo para que la pagina del pedido mida la compra con el monto
+  // real. Estaba escrito 35000 en el checkout y otra vez, a mano, en el
+  // `purchase` de /lilith/pedido/: dos numeros que podian separarse.
+  const PRECIO_LIBRO_ARS = 35000;
+
   try {
     const preference = preferenciaMP();
 
@@ -2107,7 +2124,7 @@ exports.crearPagoLibro = functions.https.onRequest(async (req, res) => {
         items: [{
           title: 'Luna Negra — Lilith en la Carta Natal',
           quantity: 1,
-          unit_price: 35000,
+          unit_price: PRECIO_LIBRO_ARS,
           currency_id: 'ARS'
         }],
         back_urls: {
@@ -2120,7 +2137,9 @@ exports.crearPagoLibro = functions.https.onRequest(async (req, res) => {
     });
 
     functions.logger.info('Preferencia libro creada', { id: result.id });
-    return res.status(200).json({ init_point: result.init_point });
+    return res.status(200).json({
+      init_point: result.init_point, precio: PRECIO_LIBRO_ARS, moneda: 'ARS',
+    });
 
   } catch (error) {
     functions.logger.error('Error en crearPagoLibro:', error.message);
@@ -4171,6 +4190,62 @@ const CONOCIMIENTOS_FORMACION = [
   'No tengo conocimientos',
 ];
 
+// DE DONDE SALIO CADA PERSONA
+//
+// Dos datos distintos y conviene no confundirlos: esto es lo que la persona
+// DICE, y los tres campos utm de mas abajo son lo que MIDIO el sitio. No
+// siempre coinciden, y cuando no coinciden el interesante es este: alguien
+// que llega por un link del mailing pero que se decidio por una historia de
+// Instagram trae utm de mail y contesta Instagram.
+//
+// NO es obligatorio, por dos razones que apuntan al mismo lado. La primera es
+// que asi lo pidio Seba: una sola pregunta, y quien no quiera contestarla se
+// inscribe igual. La segunda es que el bucle de validacion de
+// registrarInscripcion contesta 400 SIN custodiar nada, asi que un campo
+// obligatorio nuevo haria perder la inscripcion de quien tenga la pagina
+// abierta desde antes del deploy -- el mismo problema que documenta
+// `opcionesViejas`.
+//
+// OJO: estas diez opciones estan escritas DOS VECES, aca y en
+// public/formaciones/formulario.js (OPCIONES_COMO_LLEGO). Son dos mundos
+// distintos (servidor y navegador) y no hay forma de compartir la lista; un
+// texto que no coincida al byte es un 400. Si se toca una, tocar la otra.
+const COMO_LLEGO_OPCIONES = [
+  'Instagram (publicación)',
+  'Instagram (historia o mensaje)',
+  'YouTube',
+  'Podcast (Spotify u otra app)',
+  'Google',
+  'Recomendación de alguien',
+  'Comunidad de WhatsApp',
+  'Mail o newsletter',
+  'Ya había hecho una consulta o curso',
+  'Otro',
+];
+const CAMPO_COMO_LLEGO = {
+  key: 'comoLlegaste', label: 'Cómo llegó', maxLen: 60,
+  opciones: COMO_LLEGO_OPCIONES,
+};
+
+// LA UTM DE LA INSCRIPCION
+//
+// Lo que midio el sitio: los parametros con los que la persona aterrizo, que
+// public/origen.js le guarda en el navegador por 30 dias (la PRIMERA, no la
+// ultima). Hasta el 05/12/2026 esto solo se guardaba en las compras, asi que
+// de una fila del padron no habia forma de saber si llego por Instagram o por
+// el mailing.
+//
+// Son tres columnas y no un objeto anidado por una razon practica: asi la
+// planilla y el panel del padron las muestran solas, sin una linea de
+// plomeria nueva. Y van `delServidor` porque el valor lo pone el servidor a
+// partir del `origen` del pedido: lo que el navegador mande para estas claves
+// se ignora, igual que en `descuentoCodigo`.
+const CAMPOS_UTM = [
+  { key: 'utmSource', label: 'utm source', maxLen: 200, delServidor: true },
+  { key: 'utmMedium', label: 'utm medium', maxLen: 200, delServidor: true },
+  { key: 'utmCampaign', label: 'utm campaign', maxLen: 200, delServidor: true },
+];
+
 // El telefono de contacto de los mails de inscripcion (pagos y "como llegar
 // al presencial") es el de Clari, y sale de AGENDA_WHATSAPP_CLARI, mas abajo.
 // Hubo dos constantes aca y una guardaba el celular de Seba, asi que los
@@ -4279,7 +4354,13 @@ function formacionDeAnio({ cursoId, nombre, grupo, hoja }) {
     columnasPorEncabezado: true,
     columnaCarta: 'Carta',
     nombreEvento: nombre,
-    camposFinales: [CAMPO_NOVEDADES, CAMPO_CODIGO_DESCUENTO, CAMPO_DESCUENTO_APLICADO],
+    // El orden es el orden de las columnas de la planilla: lo nuevo va
+    // SIEMPRE al final, porque correr una columna que ya tiene datos seria un
+    // desastre (ver encabezadosDeFormulario).
+    camposFinales: [
+      CAMPO_NOVEDADES, CAMPO_CODIGO_DESCUENTO, CAMPO_DESCUENTO_APLICADO,
+      CAMPO_COMO_LLEGO, ...CAMPOS_UTM,
+    ],
     brevoLista: 'alumnos',
     campos: [
       { key: 'nombre', label: 'Nombre y apellido', maxLen: 200, requerido: true },
@@ -4373,7 +4454,11 @@ const FORMULARIOS_INSCRIPCION = {
     columnaCarta: 'Carta',
     columnasFijas: { Regalo: 'No' },
     nombreEvento: 'Consulta astrológica',
-    camposFinales: [CAMPO_NOVEDADES],
+    // La utm si, la pregunta "como llegaste" no: Seba la quiso solo en las
+    // formaciones. Ojo que las dos consultas (esta y la regalada) escriben en
+    // la MISMA hoja, asi que las dos listas tienen que llevar lo mismo o los
+    // titulos de la fila 1 no coincidirian.
+    camposFinales: [CAMPO_NOVEDADES, ...CAMPOS_UTM],
     brevoLista: 'consultas',
     campos: [
       { key: 'nombre', label: 'Nombre', maxLen: 200, requerido: true },
@@ -4412,7 +4497,8 @@ const FORMULARIOS_INSCRIPCION = {
     columnaCarta: 'Carta',
     columnasFijas: { Regalo: 'Sí' },
     nombreEvento: 'Consulta regalada',
-    camposFinales: [CAMPO_NOVEDADES],
+    // La misma lista que 'consultas': comparten la hoja.
+    camposFinales: [CAMPO_NOVEDADES, ...CAMPOS_UTM],
     brevoLista: 'consultas',
     campos: [
       { key: 'nombre', label: 'Nombre', maxLen: 200, requerido: true },
@@ -4823,6 +4909,11 @@ exports.registrarInscripcion = functions.runWith({ memory: '512MB' }).https.onRe
   // La decision se toma aca, como siempre. Lo que se posterga es solo
   // anotar el envio en el contador: eso viaja abajo, junto con la escritura
   // del pedido, en vez de ser un viaje propio a Firestore. Ver mirarRitmo.
+  // De donde venia esta persona: lo que public/origen.js le guardo al
+  // aterrizar. Se lee una sola vez y se usa en dos lados -- la custodia, que
+  // ya lo hacia, y las tres columnas utm, que son nuevas.
+  const origenDelPedido = sanitizeOrigen(req.body?.origen);
+
   // Lo que la persona escribio, listo para custodiar en cualquier rechazo.
   // Este es el formulario mas largo del sitio (diez campos, con fecha, hora y
   // lugar de nacimiento, y se llena en el celular): perderlo es perder cinco
@@ -4831,7 +4922,7 @@ exports.registrarInscripcion = functions.runWith({ memory: '512MB' }).https.onRe
     formId: sanitizeTexto(req.body?.formId, 100),
     campos: req.body?.campos,
     lugar: req.body?.lugar,
-    origen: sanitizeOrigen(req.body?.origen),
+    origen: origenDelPedido,
   });
   const quienEs = () => ({
     email: sanitizeTexto(req.body?.campos?.email, 200).toLowerCase(),
@@ -4908,6 +4999,18 @@ exports.registrarInscripcion = functions.runWith({ memory: '512MB' }).https.onRe
       return res.status(400).json({ error: `Elegí una opción en: ${campo.label}` });
     }
     valores[campo.key] = valor;
+  }
+
+  // LA UTM LA PONE EL SERVIDOR
+  // Son campos `delServidor`, asi que el bucle de arriba ni los miro: lo que
+  // el navegador mande para estas claves se ignora. El valor sale del
+  // `origen` del pedido, que ya viene saneado a campos fijos y texto corto.
+  // Solo las tres que pidio Seba: `gclid`, la landing y la fecha siguen
+  // viviendo en `compras` y no hacen falta como columna del padron.
+  if (origenDelPedido) {
+    valores.utmSource = origenDelPedido.source || '';
+    valores.utmMedium = origenDelPedido.medium || '';
+    valores.utmCampaign = origenDelPedido.campaign || '';
   }
 
   // EL CUPON LO VALIDA EL SERVIDOR, NO EL NAVEGADOR
@@ -5448,14 +5551,33 @@ const ORIGENES_SUSCRIPCION = new Set([
 // Ningun limite por IP acota el gasto real, porque para el que abusa la IP
 // es gratis: en IPv6 cada direccion de un /64 es un balde nuevo. Lo unico
 // que lo acota es un contador global, y hace falta porque suscribir manda
-// mail en linea y el plan gratis de Brevo son 300 por dia COMPARTIDOS con
-// las confirmaciones de compra. Sin este tope, un dia malo de abuso deja sin
-// mail a quien acaba de pagar un curso.
+// mail en linea y el plan gratis de Brevo son 300 por dia.
+//
+// OJO: hasta el 06/12/2026 este comentario decia que esos 300 los compartian
+// "las confirmaciones de compra", y de ahi salia un tope de 50. Es FALSO y se
+// comprobo rastreando los cuatro unicos lugares que llaman a
+// brevo.enviarConPlantilla: los cuatro son suscripcion o ebook. Los
+// transaccionales (compras, accesos, la carta en PDF, los titulos) van por
+// nodemailer/Gmail, que es una cuota aparte -- Workspace, 2000 por dia,
+// confirmado por Seba el 06/12/2026. O sea que el tope viejo usaba un sexto
+// del cupo por un motivo que no existia.
 // -------------------------------------------------------
 
-// ~10 veces el volumen real de un dia bueno. Pasado el tope no se rechaza a
-// nadie: el alta se encola y se manda cuando se pueda.
-const TOPE_MAILS_SUSCRIBIR_DIA = 50;
+// Todo el cupo de Brevo, porque todo el cupo es de la suscripcion.
+//
+// Pasado el tope no se rechaza a nadie: el alta se encola y la persona queda
+// suscrita, pero NO sale el mail. Y eso importa mas de lo que parece, porque
+// el enlace al ebook vive solo en esa plantilla: de ahi en adelante quien
+// vino por el libro lee "revisa tu casilla" y el libro no llega. Si alguna
+// vez se vuelve a bajar este numero, es eso lo que se esta decidiendo.
+//
+// Con el tope en 300 este contador deja de ser un colchon y pasa a avisar
+// justo cuando Brevo ya esta rechazando por su cuenta. Lo que choca de verdad
+// un dia viral es el newsletter: una campania grande y las altas del dia
+// comparten estos 300. La salida sin codigo es el plan Starter de Brevo
+// (~USD 9 al mes, 5000 mails al mes), que cambia el tope diario por un cupo
+// mensual; ese dia habria que subir este numero tambien.
+const TOPE_MAILS_SUSCRIBIR_DIA = 300;
 
 // La respuesta del alta, una sola vez y compartida. Tiene que ser IDENTICA
 // en todas las salidas buenas — alta nueva, ya suscrito, honeypot, carril
@@ -5475,13 +5597,21 @@ const VENTANA_POR_DIRECCION = 24 * 60 * 60 * 1000;
 // reintenta y el alta se pierde en silencio. Es lo que paso entre el 21/11 y
 // el 25/11/2026: dos personas afuera de la lista mientras la pagina les
 // decia que revisaran su casilla.
-const URL_CONFIRMADO = 'https://sebabru.com/suscribirse/?confirmado=1';
+//
+// Lleva utm porque es un clic que llega de un mail y hasta el 05/12/2026
+// entraba como trafico directo. El formato es el del resto del sitio
+// (minusculas, sin espacios): ver public/links/index.html.
+const URL_CONFIRMADO = 'https://sebabru.com/suscribirse/?confirmado=1&utm_source=mail&utm_medium=confirmacion&utm_campaign=alta';
 
 // La vuelta del carril del ebook es la pagina del libro, y no es un detalle
 // de presentacion: ES la entrega. El boton del mail confirma la suscripcion y
 // el redirectionUrl deja a la persona leyendo, todo en un clic. Si se cambia
 // la direccion del libro, se cambia aca.
-const URL_CONFIRMADO_EBOOK = 'https://sebabru.com/tu-identidad-en-el-cielo/#ebook';
+//
+// El #ebook va AL FINAL, despues de los parametros: el fragmento corta la
+// URL, asi que al reves las utm quedarian adentro del fragmento y Analytics
+// no las veria. Es la misma trampa que el #podcast de /links/.
+const URL_CONFIRMADO_EBOOK = 'https://sebabru.com/tu-identidad-en-el-cielo/?utm_source=mail&utm_medium=confirmacion&utm_campaign=ebook#ebook';
 
 function diaDeHoy() {
   return new Date().toISOString().slice(0, 10);
@@ -5718,6 +5848,10 @@ exports.suscribir = functions.runWith({ memory: '512MB' }).https.onRequest(async
   const emailCrudo = sanitizeTexto(req.body?.email, 200).toLowerCase();
   const dominioLog = emailCrudo.includes('@') ? emailCrudo.split('@')[1] : '';
   const origenPedido = sanitizeTexto(req.body?.origen, 40);
+  // La utm con la que esta persona llego al sitio. Se lee una sola vez y se
+  // usa en tres lados: la custodia, el atributo UTM de Brevo y -- desde el
+  // 05/12/2026 -- la constancia de `suscripciones`, que es la copia nuestra.
+  const utmPedido = sanitizeOrigen(req.body?.utm);
   const origen = ORIGENES_SUSCRIPCION.has(origenPedido) ? origenPedido : 'otro';
   let veredicto = null;
   const decidir = (resultado, extra) => anotarDecisionSuscribir({
@@ -5731,7 +5865,7 @@ exports.suscribir = functions.runWith({ memory: '512MB' }).https.onRequest(async
     endpoint: 'suscribir', motivo, gravedad: gravedad || 'normal',
     datos: {
       email: emailCrudo, nombre: sanitizeTexto(req.body?.nombre, 100),
-      origen, utm: sanitizeOrigen(req.body?.utm),
+      origen, utm: utmPedido,
     },
     contacto: { email: emailCrudo, nombre: sanitizeTexto(req.body?.nombre, 100) },
     req,
@@ -5834,7 +5968,7 @@ exports.suscribir = functions.runWith({ memory: '512MB' }).https.onRequest(async
   // y si alguna vez hay que revisar de donde salio una direccion, importa.
   const atributos = {
     ORIGEN: origen,
-    UTM: utmComoTexto(sanitizeOrigen(req.body?.utm)),
+    UTM: utmComoTexto(utmPedido),
     FECHA_ALTA: brevo.fechaBrevo(new Date()),
     CONSENTIMIENTO: origen === 'ebook' ? 'canje-ebook' : 'boton-sitio',
   };
@@ -5852,6 +5986,11 @@ exports.suscribir = functions.runWith({ memory: '512MB' }).https.onRequest(async
         nombre: nombre || '',
         ip,
         userAgent: sanitizeTexto(req.headers['user-agent'], 300),
+        // De donde venia. Hasta el 05/12/2026 esto solo llegaba a Brevo, como
+        // texto en el atributo UTM: si algun dia cambia el proveedor de
+        // mailing, la atribucion se iba con el. Va el objeto entero (con la
+        // landing y la fecha), que es lo que ya se guarda en `compras`.
+        utm: utmPedido || null,
         estado,
         pedido: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true });

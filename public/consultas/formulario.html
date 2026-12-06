@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="/origen.js?v=2"></script>
+<script src="/origen.js?v=3"></script>
 <!-- Sin defer a proposito: lo usa el script en linea del formulario, que
      corre durante el parseo. Con defer, sbBorrador todavia no existiria. -->
 <script src="/borrador.js?v=1"></script>
@@ -349,7 +349,7 @@ body.previa #consulta input, body.previa #consulta select, body.previa #consulta
     <p>Preparando tu pago...</p>
 </div>
 
-<script src="../medicion.js?v=3"></script>
+<script src="../medicion.js?v=4"></script>
 
 <script>
 // La consulta regalada (#modo=regalo): se pregunta quien la regalo y, al
@@ -623,6 +623,11 @@ if (esRegalo) {
                         novedades: document.getElementById('inp-novedades').checked ? 'Sí' : 'No',
                     },
                     lugar: window.sbLugarElegido || null,
+                    // La utm con la que llego (la primera, por 30 dias: ver
+                    // origen.js). Los pagos de esta misma pagina ya la
+                    // mandaban; el pedido de consulta, no, asi que de una
+                    // fila de la planilla no se podia saber de donde salio.
+                    origen: window.sbOrigen?.() || null,
                     captchaToken: captchaToken || undefined,
                 }),
             });
@@ -811,6 +816,13 @@ document.getElementById('btn-pagar-mp')?.addEventListener('click', async () => {
             cursoNombre: 'Consulta astrológica',
             origen: window.sbOrigen ? window.sbOrigen() : null,
         });
+        // Queda anotado que se vendio y por cuanto: la vuelta del pago
+        // (/consultas/?pago=ok) lo levanta para medir la compra. Hasta el
+        // 05/12/2026 una consulta pagada no disparaba ningun evento.
+        window.sbCompraPendiente?.({
+            producto: 'consulta', nombre: 'Consulta astrológica', metodo: 'mp',
+            value: result.data.precio, currency: result.data.moneda,
+        });
         irAlPago(result.data.init_point);
     } catch (err) {
         alert('No se pudo iniciar el pago. Intentá de nuevo o escribinos al +54 9 3544 559877.\n' + err.message);
@@ -829,6 +841,10 @@ document.getElementById('btn-pagar-paypal')?.addEventListener('click', async () 
             cursoNombre: 'Consulta astrológica',
             regalo: false,
             origen: window.sbOrigen ? window.sbOrigen() : null,
+        });
+        window.sbCompraPendiente?.({
+            producto: 'consulta', nombre: 'Consulta astrológica', metodo: 'paypal',
+            value: result.data.precio, currency: result.data.moneda,
         });
         irAlPago(result.data.approve_url);
     } catch (err) {

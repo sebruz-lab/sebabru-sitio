@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="/origen.js?v=2"></script>
+<script src="/origen.js?v=3"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Escuela Abierta | Seba Bru</title>
@@ -1267,12 +1267,19 @@
                 if (boton.disabled) return;
                 boton.disabled = true;
                 const regalo = esRegalo();
-                if (window.gtag) gtag('event', 'begin_checkout', { curso: c.id, metodo: 'mp', regalo });
+                if (window.gtag) gtag('event', 'begin_checkout', { curso: c.id, metodo: 'mp', regalo, value: conDescuento(c, 'precio'), currency: 'ARS' });
                 const loading = document.getElementById('loading-pago');
                 loading.style.display = 'flex';
                 marcarCheckoutIniciado();
                 try {
                     const result = await crearPago({ cursoId: c.id, cursoNombre: c.nombre, codigoDescuento: codigosAplicados[c.id]?.codigo || null, regalo, origen: window.sbOrigen?.() || null });
+                    // Queda anotado que se vendio y por cuanto: la persona se
+                    // va del sitio y gracias.html lo levanta para medir la
+                    // compra con su monto real.
+                    window.sbCompraPendiente?.({
+                        producto: c.id, nombre: c.nombre, metodo: 'mp', regalo,
+                        value: result.data.precio, currency: result.data.moneda,
+                    });
                     window.location.href = result.data.init_point;
                 } catch (err) {
                     loading.style.display = 'none';
@@ -1285,7 +1292,7 @@
                 if (boton.disabled) return;
                 boton.disabled = true;
                 const regalo = esRegalo();
-                if (window.gtag) gtag('event', 'begin_checkout', { curso: c.id, metodo: 'paypal', regalo });
+                if (window.gtag) gtag('event', 'begin_checkout', { curso: c.id, metodo: 'paypal', regalo, value: conDescuento(c, 'precioUsd'), currency: 'USD' });
                 pagarPaypal(c.id, c.nombre, codigosAplicados[c.id]?.codigo || null, regalo, boton);
             });
             document.getElementById(`btn-copiar-alias-${c.id}`)?.addEventListener('click', () => {
@@ -1337,6 +1344,17 @@
             ancla.insertAdjacentElement('afterbegin', p);
         });
 
+        // El precio que la persona esta viendo, para el evento
+        // `begin_checkout`: se manda antes de que el servidor conteste, asi
+        // que es lo unico que se sabe en ese momento. Para la compra
+        // confirmada NO se usa esto -- ahi manda el `precio` que devuelve el
+        // servidor, que es el unico que revalido el cupon.
+        function conDescuento(curso, clave) {
+            const d = codigosAplicados[curso.id]?.descuento || 0;
+            const n = curso[clave] * (1 - d / 100);
+            return clave === 'precioUsd' ? Number(n.toFixed(2)) : Math.round(n);
+        }
+
         async function pagarPaypal(cursoId, cursoNombre, codigoDescuento, regalo, boton) {
             const loading = document.getElementById('loading-pago');
             loading.querySelector('p').textContent = 'Preparando tu pago con PayPal...';
@@ -1351,7 +1369,13 @@
                     body: JSON.stringify({ data: { cursoId, cursoNombre, codigoDescuento, regalo: !!regalo, origen: window.sbOrigen?.() || null } })
                 });
                 const data = await response.json();
-                if (data.result?.approve_url) { window.location.href = data.result.approve_url; }
+                if (data.result?.approve_url) {
+                    window.sbCompraPendiente?.({
+                        producto: cursoId, nombre: cursoNombre, metodo: 'paypal', regalo: !!regalo,
+                        value: data.result.precio, currency: data.result.moneda,
+                    });
+                    window.location.href = data.result.approve_url;
+                }
                 else { throw new Error(data.error?.message || 'No se pudo crear el pago.'); }
             } catch (err) {
                 loading.style.display = 'none';

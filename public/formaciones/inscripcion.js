@@ -41,7 +41,7 @@
 // inscripcion entra igual y la carta se hace a mano.
 
 import { conectarBuscador } from '/cartas/buscador-lugares.js?v=1.14.0';
-import { crearFormulario } from '/formaciones/formulario.js?v=4';
+import { crearFormulario } from '/formaciones/formulario.js?v=5';
 
 const ENDPOINT = 'https://us-central1-sebabru-e5563.cloudfunctions.net/registrarInscripcion';
 const ENDPOINT_CUPON = 'https://us-central1-sebabru-e5563.cloudfunctions.net/validarDescuento';
@@ -409,8 +409,14 @@ function arrancar(caja) {
                         formaPago: campo('formaPago').value,
                         novedades: campo('novedades').checked ? 'Sí' : 'No',
                         codigoDescuento: inpCodigo.value.trim().toUpperCase(),
+                        comoLlegaste: campo('comoLlegaste').value,
                     },
                     lugar: algunoDeNacimiento ? (lugarElegido || null) : null,
+                    // Con que utm llego esta persona al sitio (la primera, por
+                    // 30 dias: ver origen.js). El servidor la escribe en tres
+                    // columnas de la planilla y del padron. Es lo que midio el
+                    // sitio; `comoLlegaste`, de arriba, es lo que ella dice.
+                    origen: window.sbOrigen?.() || null,
                     hp: campo('hp').value,
                     captchaToken: captchaToken || undefined,
                 }),

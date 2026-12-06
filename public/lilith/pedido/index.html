@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="/origen.js?v=2"></script>
+<script src="/origen.js?v=3"></script>
 <!-- Sin defer: lo usa el script en linea de mas abajo. -->
 <script src="/borrador.js?v=1"></script>
     <meta charset="UTF-8">
@@ -238,6 +238,15 @@
             // mandar para aca (back_url de exito) — es el punto real de venta.
             // Evento "purchase" de GA4, una sola vez por pago (no al recargar).
             const pagoId = params.get('payment_id') || params.get('collection_id') || ('libro_' + Date.now());
+            // El monto sale de lo que anoto la pagina del libro al arrancar el
+            // pago (window.sbCompraPendiente, en origen.js), que a esa altura
+            // ya lo habia recibido del servidor. Estaba escrito 35000 a mano
+            // aca y otra vez en el checkout: dos numeros que podian separarse
+            // y nadie se enteraria, porque el que se informa es este.
+            let pend = null;
+            try { pend = JSON.parse(localStorage.getItem('sb_compra_pendiente') || 'null'); } catch (e) {}
+            if (pend && Date.now() - pend.t > 6 * 3600 * 1000) pend = null;
+
             let yaMedida = false;
             try {
                 const medidas = JSON.parse(localStorage.getItem('sb_compras_medidas') || '[]');
@@ -248,10 +257,14 @@
                     localStorage.removeItem('sb_compra_pendiente');
                 }
             } catch (e) {}
-            if (!yaMedida && window.gtag) gtag('event', 'purchase', {
-                transaction_id: pagoId, producto: 'libro-lilith', metodo: 'mp', value: 35000, currency: 'ARS',
-                items: [{ item_id: 'libro-lilith', item_name: 'Libro Luna Negra', price: 35000, quantity: 1 }]
-            });
+            if (!yaMedida && window.gtag) {
+                const item = { item_id: 'libro-lilith', item_name: 'Libro Luna Negra', quantity: 1 };
+                const p = { transaction_id: pagoId, producto: 'libro-lilith', metodo: 'mp', items: [item] };
+                // Sin monto se manda igual, sin `value`: una compra sin plata
+                // se cuenta, un `value: 0` miente.
+                if (pend && pend.value) { p.value = pend.value; p.currency = pend.currency; item.price = pend.value; }
+                gtag('event', 'purchase', p);
+            }
         } else if (metodo === 'transferencia') {
             document.getElementById('metodo-texto').textContent = 'Transferencia bancaria';
             document.getElementById('transfer-nota').style.display = 'block';

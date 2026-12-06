@@ -56,19 +56,19 @@
         return p;
     }
 
+    // La forma del registro vive en origen.js (window.sbCompraPendiente), que
+    // lo cargan todas las paginas: los checkouts de los cursos no cargan este
+    // archivo y tambien necesitan anotar el monto. Una sola definicion.
     function recordarCompra(el, p) {
-        try {
-            localStorage.setItem('sb_compra_pendiente', JSON.stringify({
-                producto: p.producto,
-                nombre: el.dataset.gaNombre || p.producto,
-                value: p.value || 0,
-                currency: p.currency || 'ARS',
-                metodo: p.metodo || '',
-                regalo: !!p.regalo,
-                id: 'pend_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-                t: Date.now()
-            }));
-        } catch (e) { /* sin localStorage: la compra se mide igual, sin valor */ }
+        if (!window.sbCompraPendiente) return;
+        window.sbCompraPendiente({
+            producto: p.producto,
+            nombre: el.dataset.gaNombre || p.producto,
+            value: p.value,
+            currency: p.currency,
+            metodo: p.metodo,
+            regalo: p.regalo
+        });
     }
 
     // Captura: se mide antes de que el handler del boton navegue a otra pagina.
