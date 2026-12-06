@@ -87,6 +87,34 @@ ajusta al texto y aun asi no se centra, era la trampa 1.
 - Archivos en `public/`
 - Imágenes en `public/img/` — deben estar descargadas de Google Drive antes de deployar
 - **Las reglas de Firestore se deployan con `firebase deploy --only firestore:cursos`, no con `--only firestore:rules`.** La base no es la default (se llama `cursos`) y `firebase.json` la declara en un arreglo, así que `--only firestore:rules` **termina con "Deploy complete!" sin haber publicado nada**: no compila, no sube y no releasea. Falla en silencio, que es la peor forma de fallar. Con el nombre de la base la salida dice "rules file firestore.rules compiled successfully", "uploading rules" y "released rules": si no están esas tres líneas, no se deployó (comprobado el 24/11/2026).
+- **PENDIENTE, barato y con una contra: hay 4 trabajos de Cloud Scheduler y
+  sólo 3 son gratis.** Firebase crea un trabajo por cada `onSchedule`, y hay
+  cuatro: `extenderSeries` (6:20), `espaciosLibres` (6:40),
+  `revisarPendientes` (6:40) y `mantenerDespierto` (cada 5 min). El cuarto
+  cuesta ~USD 0,10 al mes. Los dos de las 6:40 se podrían fusionar en una sola
+  function programada y volver al nivel gratuito — **pero eso los acopla**: si
+  la primera tira, la segunda no corre, así que habría que envolverlas en un
+  `Promise.allSettled` y perder el reintento independiente de cada una.
+  **Decisión del 06/12/2026: no se hace.** Acoplar dos barridos de
+  mantenimiento en producción por USD 1,20 al año no cierra. Si algún día hace
+  falta un quinto trabajo programado, acá está el lugar donde mirar primero.
+- **Deployar functions SIEMPRE con `--only functions:<nombre>`, nunca todas.**
+  Cada function que entra en el plan de deploy escribe un zip de ~2,2 MB en
+  `gs://gcf-sources-485871026732-us-central1` y construye su imagen en Cloud
+  Build. Ese bucket **no tiene regla de ciclo de vida** y nadie lo limpia: al
+  06/12/2026 son 90 objetos y 175,6 MiB, de abril a noviembre. Con 53 functions
+  en el proyecto, un deploy completo son ~118 MB de zips y 53 builds para
+  cambiar una constante. El `--only` acota las tres cosas (zips, minutos de
+  build y tiempo de espera) y es gratis. Para saber qué function toca un cambio,
+  alcanza con buscar dónde se usa lo que se editó: una constante de módulo que
+  sólo lee `suscribir` es `--only functions:suscribir` y nada más.
+- **Un push a `main` deploya SÓLO hosting.** `firebase-hosting-merge.yml` usa
+  `action-hosting-deploy`, que no toca functions. Entonces un cambio en
+  `functions/` **pide los dos pasos**: el deploy a mano (`--only functions:...`)
+  para que esté en vivo, y el commit para que el repo no quede diciendo otra
+  cosa. Ninguno de los dos reemplaza al otro.
+- **El deploy de functions pide `FUNCTIONS_DISCOVERY_TIMEOUT=120`**: el
+  "Timeout after 10000" es Google Drive sincronizando, no el código.
 - **Un trigger nuevo con `retry: true` pide `--force`.** `firebase deploy --only functions:...` corta con "Pass the --force option to deploy functions with a failure policy" la primera vez que se crea. Con `--only functions:<nombres>` el `--force` no borra nada: no hay funciones de más en el plan.
 
 ## Mailing (Brevo)
@@ -140,11 +168,26 @@ ajusta al texto y aun asi no se centra, era la trampa 1.
   antes de aflojar algo más: el honeypot no corre contra un POST directo al
   endpoint (un bot no manda el campo `hp`), y `dominioRecibeCorreo()` mira el
   dominio, no la dirección, así que cualquier cosa arroba gmail.com pasa. Lo
-  que acota el daño es el **tope diario** (`TOPE_MAILS_SUSCRIBIR_DIA`, 50
-  mails/día desde el formulario) y el **tope por dirección**
-  (`TOPE_POR_DIRECCION`, 3 cada 24 h). El tope diario existe porque los 300
-  mails/día de Brevo los comparten las confirmaciones de compra: sin él, un día
-  de abuso deja sin mail a quien acaba de pagar un curso.
+  que acota el daño es el **tope diario** (`TOPE_MAILS_SUSCRIBIR_DIA`, **300
+  mails/día** desde el 06/12/2026, antes 50) y el **tope por dirección**
+  (`TOPE_POR_DIRECCION`, 3 cada 24 h).
+- **El tope diario NO lo comparten las confirmaciones de compra, y esa creencia
+  costó cinco sextos del cupo.** Estuvo escrito así en el código y acá hasta el
+  06/12/2026, y de ahí salía el tope de 50. Se comprobó rastreando los cuatro
+  únicos lugares que llaman a `brevo.enviarConPlantilla`: los cuatro son
+  suscripción o ebook. Los transaccionales van por **nodemailer/Gmail**, que es
+  una cuota aparte (Workspace, 2000/día). Quien sí comparte los 300 es el
+  **newsletter**: una campaña grande y las altas del día se pisan, y es la única
+  colisión real que queda. Con el tope en 300 este contador ya no es un colchón:
+  avisa justo cuando Brevo empieza a rechazar por su cuenta. La salida sin
+  código es el plan **Starter de Brevo** (~USD 9/mes, 5000 mails/mes), que
+  cambia el tope diario por un cupo mensual.
+- **Pasado el tope, el ebook no llega.** El alta se encola y la persona queda
+  suscrita, pero no sale el mail — y el enlace al libro vive **sólo** en esa
+  plantilla. Además lo único que lo registra es un `logger.error`, y un
+  `logger.error` no le avisa a nadie. **Pendiente: que ese camino `custodiar()`
+  en vez de loguear**, que es la regla del propio proyecto y es el único lugar
+  donde hoy no se cumple.
 - **Todas las salidas buenas devuelven `RESPUESTA_ALTA`, byte por byte.** Alta
   nueva, ya suscrito, honeypot, carril con confirmación y los dos topes. Si
   alguna difiere, quien quiera abusar distingue los carriles y elige el barato.
