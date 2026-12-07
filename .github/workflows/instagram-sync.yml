@@ -5,10 +5,12 @@ on:
     - cron: '0 19 * * *'
   workflow_dispatch:
 
-# El GITHUB_TOKEN de este job solo clona. Lo que pushea y lo que escribe el
-# secreto es el token de la App, asi que aca no hace falta escritura.
+# El GITHUB_TOKEN de este job clona y abre el issue de aviso. Lo que pushea y
+# lo que escribe el secreto es el token de la App (que no tiene permiso de
+# issues), asi que aca no hace falta escritura de contenido.
 permissions:
   contents: read
+  issues: write
 
 jobs:
   sync:
@@ -72,7 +74,11 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GH_TOKEN: ${{ steps.token.outputs.token }}
           GH_REPO: ${{ github.repository }}
-        run: node .github/scripts/sync-instagram.mjs
+        # pipefail para que el exit code sea el del script y no el del tee: sin
+        # eso un sync roto dejaba el job en verde.
+        run: |
+          set -o pipefail
+          node .github/scripts/sync-instagram.mjs 2>&1 | tee sync.log
 
       # Esto hacia stefanzweifel/git-auto-commit-action@v5, que son seis lineas
       # de git y una etiqueta movil de un tercero corriendo en un job que tiene
@@ -90,3 +96,41 @@ jobs:
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m 'chore: actualizar la grilla de Instagram'
           git push "$GIT_REMOTE" HEAD:main
+
+      # Un mail de Action fallida es facil de pasar por alto: el 6/12/2026 el
+      # token quedo invalidado y estuvo dos dias roto sin que nadie lo viera.
+      # Mismo mecanismo que el chequeo del sitio.
+      - name: Avisar con un issue si el sync fallo
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          salida=$(tail -30 sync.log 2>/dev/null || echo "(se cayo antes de correr el script)")
+          {
+            echo "## El sync de Instagram fallo"
+            echo
+            echo "La grilla de la home quedo con los posteos de la ultima corrida buena:"
+            echo "el sitio no se rompe, se queda quieto."
+            echo
+            echo "[Ver la corrida]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo
+            echo "~~~"
+            echo "$salida"
+            echo "~~~"
+          } > cuerpo.md
+          num=$(gh issue list --state open --search "in:title Sync de Instagram" --json number --jq ".[0].number // empty")
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body-file cuerpo.md
+          else
+            gh issue create --title "🔴 Sync de Instagram: la grilla de la home dejo de actualizarse" --body-file cuerpo.md
+          fi
+
+      - name: Cerrar el aviso si ya anda todo
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          num=$(gh issue list --state open --search "in:title Sync de Instagram" --json number --jq ".[0].number // empty")
+          if [ -n "$num" ]; then
+            gh issue close "$num" --comment "🟢 El sync volvio a andar: la grilla de la home esta al dia."
+          fi

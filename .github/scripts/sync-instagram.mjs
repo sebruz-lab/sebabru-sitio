@@ -37,8 +37,36 @@ const LADO = 320;
 async function refreshToken(oldToken) {
   const url = `https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(oldToken)}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Refresh fallo: ${res.status} ${await res.text()}`);
-  return res.json();
+  if (res.ok) return res.json();
+  // Instagram contesta el codigo 190 cuando el token ya no sirve: puede ser
+  // que haya vencido, o que se haya invalidado porque cambio la contrasena de
+  // Instagram/Facebook o porque Meta corto las sesiones por seguridad. Eso no
+  // lo recupera ningun reintento ni el refresh diario: hay que generar un
+  // token nuevo a mano. Paso el 6/12/2026 y el unico aviso era un 400 con
+  // cuatrocientos caracteres de JSON, asi que el mensaje lo dice entero.
+  const texto = await res.text();
+  let codigo = null;
+  try { codigo = JSON.parse(texto).error.code; } catch { /* no era JSON */ }
+  if (codigo !== 190) throw new Error(`Refresh fallo: ${res.status} ${texto}`);
+  throw new Error([
+    'El token de Instagram ya no sirve y hay que generar uno nuevo A MANO.',
+    'No lo arregla reintentar: el refresh diario solo estira un token que',
+    'todavia vale, y este quedo invalidado.',
+    '',
+    'Que hacer:',
+    '  1. developers.facebook.com/apps -> app sebabru-sync (4455248831399868)',
+    '  2. Menu Instagram -> "Configuracion de la API con el inicio de sesion',
+    '     de Instagram" (NO la de Facebook: esa pide una configuracion de',
+    '     negocio y una URL de redireccionamiento, y no da este token).',
+    '  3. Paso "Generar tokens de acceso" -> "Generar token" en la cuenta',
+    '     @sebabru.astrologia. El token se muestra una sola vez: copiarlo.',
+    '  4. Guardarlo en el secreto IG_ACCESS_TOKEN del repo (Settings ->',
+    '     Secrets and variables -> Actions) y volver a correr este workflow.',
+    '',
+    'Mientras tanto la home no se rompe: sigue mostrando la grilla vieja.',
+    '',
+    `Lo que contesto Instagram: ${texto}`,
+  ].join('\n'));
 }
 
 async function ultimosPosteos(accessToken) {
