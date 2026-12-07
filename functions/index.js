@@ -5783,6 +5783,73 @@ async function reenviarEbook(email, nombre) {
   return 'reenviado';
 }
 
+// Los dominios de correo que usa casi todo el mundo. OJO: no es una lista de
+// errores, es la lista de lo CORRECTO, y de ahi sale la sugerencia. Es el
+// mecanismo al reves de DOMINIOS_TIPEADOS, y los dos hacen falta (ver el
+// comentario de dominioParecido).
+const DOMINIOS_CONOCIDOS = [
+  'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.com.ar', 'hotmail.es',
+  'outlook.com', 'outlook.com.ar', 'outlook.es', 'live.com', 'live.com.ar',
+  'yahoo.com', 'yahoo.com.ar', 'yahoo.es', 'icloud.com', 'me.com', 'mac.com',
+  'proton.me', 'protonmail.com', 'aol.com', 'gmx.com', 'zoho.com', 'mail.com',
+  'fibertel.com.ar', 'speedy.com.ar', 'arnet.com.ar', 'ciudad.com.ar',
+];
+
+// Distancia de edicion con transposiciones (Damerau-Levenshtein restringido).
+// Contar la transposicion no es un lujo: "gmial" por "gmail" es un dedo
+// cruzado, o sea UN error, y en la distancia comun cuesta 2. Sin eso, el typo
+// mas comun de todos se quedaba afuera del tope.
+function distanciaDeEdicion(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  const d = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) d[i][0] = i;
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const costo = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + costo);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[m][n];
+}
+
+const TOPE_PARECIDO = 2;
+
+// El dominio conocido mas parecido a uno que NO recibe correo, o null.
+//
+// POR QUE ES SEGURO SER GENEROSO CON EL TOPE, Y POR QUE SOLO ACA
+//
+// A dos cambios de "gmail.com" hay dominios reales: "mail.com" esta a uno.
+// Preguntar "parece gmail.com?" sobre cualquier direccion daria falsos
+// positivos todo el tiempo. Lo que lo vuelve seguro es DONDE se llama: solo
+// cuando dominioRecibeCorreo() ya dijo que no, o sea sobre un dominio que no
+// puede recibir un mail. "mail.com" tiene MX y nunca llega hasta aca. Y
+// sobre un dominio roto una sugerencia nunca es peor que el mensaje general:
+// la persona ve un boton y lo ignora si no es lo que quiso escribir.
+//
+// Por eso NO reemplaza a DOMINIOS_TIPEADOS: esa tabla atrapa los typos que
+// SI tienen MX, porque alguien los registro justamente para aprovechar el
+// error ("gmail.co", "hotmail.co"). Los dos mecanismos cubren casos
+// distintos y ninguno sobra.
+function dominioParecido(dominio) {
+  // Un dominio que ya esta en la lista de los correctos es correcto, aunque
+  // hoy no conteste: no se le sugiere otro. Sin esto, un "me.com" caido
+  // proponia "mac.com".
+  if (DOMINIOS_CONOCIDOS.includes(dominio)) return null;
+  let mejor = null;
+  let mejorDistancia = Infinity;
+  for (const conocido of DOMINIOS_CONOCIDOS) {
+    const d = distanciaDeEdicion(dominio, conocido);
+    if (d > 0 && d < mejorDistancia) { mejorDistancia = d; mejor = conocido; }
+  }
+  return mejorDistancia <= TOPE_PARECIDO ? mejor : null;
+}
+
 // Los errores de tipeo mas comunes en el dominio. No se rechaza la
 // direccion: se le ofrece la correccion, que es lo que salva la
 // suscripcion.
@@ -5935,9 +6002,25 @@ exports.suscribir = functions.runWith({ memory: '512MB' }).https.onRequest(async
   // escaner de dominios.
   if (!(await dominioRecibeCorreo(dominio))) {
     // Casi siempre es un typo que la tabla de DOMINIOS_TIPEADOS no cubre.
-    // Guardarlo deja a Seba la opcion de adivinar la direccion correcta.
-    await decidir('rechazado_mx');
+    // Se custodia igual que antes, pase lo que pase: la sugerencia es una
+    // ayuda, no una garantia de que la persona la acepte.
     await guardarLoQueDejo('dominio_sin_correo');
+
+    // Si el dominio se parece a uno de verdad, se lo decimos con nombre y
+    // apellido en vez de "revisa lo que va despues de la arroba". La
+    // respuesta es la misma que la de DOMINIOS_TIPEADOS a proposito: el
+    // formulario ya sabe pintar esa sugerencia con el boton "Si, usar ese",
+    // asi que esto no pide tocar el frontend.
+    const parecido = dominioParecido(dominio);
+    if (parecido) {
+      await decidir('rechazado_mx_sugerido');
+      return res.status(400).json({
+        error: 'email_sospechoso',
+        sugerencia: `${parte}@${parecido}`,
+      });
+    }
+
+    await decidir('rechazado_mx');
     return res.status(400).json({ error: 'dominio_sin_correo', dominio });
   }
 

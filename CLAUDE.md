@@ -164,6 +164,33 @@ ajusta al texto y aun asi no se centra, era la trampa 1.
   el equivalente de `plantillaDeAlta()` para el carril. Un origen nuevo que
   tenga que entregar algo necesita su entrada ahí, su plantilla y su
   `BREVO_DOI_*_TEMPLATE_ID`; si no la tiene, usa la general y está bien.
+- **Un typo en el dominio se avisa al revés: se compara contra lo correcto, no
+  contra una lista de errores** (desde el 06/12/2026). Antes había sólo
+  `DOMINIOS_TIPEADOS`, una tabla de doce typos conocidos; lo que no estaba ahí
+  caía en `dominioRecibeCorreo()` y recibía "revisá lo que va después de la
+  arroba", sin decir qué. Ahora, cuando un dominio **no tiene MX**,
+  `dominioParecido()` busca el más cercano de `DOMINIOS_CONOCIDOS` (distancia
+  de edición ≤ 2) y contesta `email_sospechoso` con la sugerencia, que es la
+  **misma respuesta** que da la tabla: el formulario ya la pinta con el botón
+  "Sí, usar ese", así que no hubo que tocar el frontend.
+- **La distancia cuenta transposiciones** (Damerau-Levenshtein) porque "gmial"
+  por "gmail" es un dedo cruzado, o sea UN error, y en la distancia común
+  cuesta 2: sin eso el typo más frecuente quedaba afuera del tope.
+- **El tope de 2 es seguro sólo porque corre después del chequeo de MX**, y
+  esto es lo que no hay que romper. A dos cambios de `gmail.com` hay dominios
+  reales (`mail.com` está a uno), así que preguntar "¿se parece a gmail.com?"
+  sobre cualquier dirección daría falsos positivos todo el tiempo. Sobre un
+  dominio que **no puede recibir correo** no hay falso positivo posible: una
+  sugerencia nunca es peor que el mensaje general. Si alguna vez se mueve esa
+  llamada antes del MX, hay que bajar el tope o se empieza a corregir a quien
+  escribió bien.
+- **Las dos cosas hacen falta y ninguna sobra.** `DOMINIOS_TIPEADOS` atrapa los
+  typos que **sí** tienen MX, porque alguien los registró justamente para
+  aprovechar el error (`gmail.co`, `hotmail.co`); `dominioParecido` atrapa los
+  que no tienen MX, sin lista. Cubren casos disjuntos.
+- **Un dominio que ya está en `DOMINIOS_CONOCIDOS` no recibe sugerencia**,
+  aunque ese día no conteste: sin ese resguardo, un `me.com` caído proponía
+  `mac.com`.
 - **El captcha no es la única barrera, pero casi.** Conviene tenerlo claro
   antes de aflojar algo más: el honeypot no corre contra un POST directo al
   endpoint (un bot no manda el campo `hp`), y `dominioRecibeCorreo()` mira el
