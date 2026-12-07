@@ -7,7 +7,7 @@
 // Nunca ensucia datos reales: los envios a Google Analytics y los
 // pedidos de pago se cortan antes de salir.
 //
-// Local:  cd .github/chequeo && npm install && node chequeo.mjs
+// Local:  cd .github/chequeo && npm ci && node chequeo.mjs
 //         (SOLO_ESTATICO=1 para saltear el navegador)
 // =========================================================
 import { readFileSync, existsSync, statSync, readdirSync, writeFileSync, appendFileSync } from 'node:fs';
@@ -250,55 +250,110 @@ async function chequearServidor() {
 // ---------------------------------------------------------------
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
-async function nuevaPagina(browser, { ancho = 1400, alto = 850, movimiento = 'no-preference', bloquear = [] } = {}) {
-    const page = await browser.newPage();
-    const celu = ancho < 500;
-    await page.setViewport({ width: ancho, height: alto, isMobile: celu, hasTouch: celu });
-    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: movimiento }]);
-    const reg = { errores: [], rotos: [], pagos: [], gaEnvios: 0 };
-    page.on('pageerror', e => reg.errores.push(String(e.message || e).split('\n')[0]));
-    page.on('response', r => {
-        const u = r.url();
-        if (u.startsWith(SITIO) && r.status() >= 400) reg.rotos.push(`${r.status()} ${u.replace(SITIO, '')}`);
-    });
-    page.on('dialog', d => d.dismiss().catch(() => {}));
-    await page.setRequestInterception(true);
-    page.on('request', r => {
-        const u = r.url();
-        if (/google-analytics\.com\/.*collect/.test(u)) { reg.gaEnvios++; return r.abort(); }
-        if (u.startsWith(FUNCIONES) && r.method() !== 'GET') { reg.pagos.push(u.split('/').pop().split('?')[0]); return r.abort(); }
-        if (bloquear.some(b => u.includes(b))) return r.abort();
-        r.continue();
-    });
-    return { page, reg };
+// Chrome a veces se muere solo en el runner ("Session with given id not
+// found" al crear la pagina). Eso no es un problema del sitio: es el
+// runner. Se reconoce aca, en un solo lugar, para poder reintentar con
+// un navegador nuevo en vez de anotar una falla que no existe.
+function esCaidaDeChrome(e) {
+    const m = String((e && e.message) || e);
+    return /Session with given id not found|Target closed|Protocol error|Connection closed|browser has disconnected|detached Frame/i.test(m);
 }
 
-async function chequearPaginas(browser, paginasHtml) {
-    const rutas = paginasHtml.map(r => r.replace(/index\.html$/, ''));
-    for (const ruta of rutas) {
-        const area = 'Páginas publicadas';
-        const { page, reg } = await nuevaPagina(browser);
+let navegador = null;
+let puppeteer = null;
+
+async function asegurarNavegador() {
+    if (navegador && navegador.connected) return navegador;
+    if (!puppeteer) ({ default: puppeteer } = await import('puppeteer'));
+    navegador = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+    return navegador;
+}
+
+async function cerrarNavegador() {
+    const viejo = navegador;
+    navegador = null;
+    if (viejo) await viejo.close().catch(() => {});
+}
+
+async function relanzarNavegador() {
+    await cerrarNavegador();
+    await espera(1000);
+    return asegurarNavegador();
+}
+
+// Crea la pagina, corre el trabajo y la cierra pase lo que pase. Si lo
+// que se cayo fue Chrome, relanza y repite el item entero: una caida no
+// puede costar el chequeo de las 260 paginas que faltaban. Crear la
+// pagina va ADENTRO del try a proposito: estaba afuera, y por eso un
+// error al crearla se saltaba el catch del item y mataba todo el grupo.
+async function conPagina({ ancho = 1400, alto = 850, movimiento = 'no-preference', bloquear = [] } = {}, trabajo) {
+    const INTENTOS = 3;
+    for (let intento = 1; ; intento++) {
+        let page = null;
         try {
-            const resp = await page.goto(`${SITIO}/${ruta}`, { waitUntil: 'load', timeout: 45000 });
-            await espera(1500);
-            const status = resp ? resp.status() : 0;
-            const ga = await page.evaluate(id => typeof window.gtag === 'function' &&
-                (window.dataLayer || []).some(a => a && a[0] === 'config' && a[1] === id), GA_ID);
-            if (status >= 400) falla(area, `\`/${ruta}\` devuelve ${status}`);
-            reg.rotos.forEach(r => falla(area, `\`/${ruta}\` pide un archivo que no está: ${r}`));
-            const errores = [...new Set(reg.errores)];
-            if (errores.length) (CLAVE.includes(ruta) ? falla : aviso)(area, `\`/${ruta}\` tiene errores de JavaScript: ${errores.slice(0, 3).join(' · ')}`);
-            if (!ga && !SIN_GA.includes(ruta)) aviso('Google Analytics', `\`/${ruta}\` no tiene GA4 (${GA_ID})`);
-            if (status < 400 && !reg.rotos.length && !errores.length) ok(area, `\`/${ruta}\``);
+            const browser = await asegurarNavegador();
+            page = await browser.newPage();
+            const celu = ancho < 500;
+            await page.setViewport({ width: ancho, height: alto, isMobile: celu, hasTouch: celu });
+            await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: movimiento }]);
+            const reg = { errores: [], rotos: [], pagos: [], gaEnvios: 0 };
+            page.on('pageerror', e => reg.errores.push(String(e.message || e).split('\n')[0]));
+            page.on('response', r => {
+                const u = r.url();
+                if (u.startsWith(SITIO) && r.status() >= 400) reg.rotos.push(`${r.status()} ${u.replace(SITIO, '')}`);
+            });
+            page.on('dialog', d => d.dismiss().catch(() => {}));
+            await page.setRequestInterception(true);
+            page.on('request', r => {
+                const u = r.url();
+                if (/google-analytics\.com\/.*collect/.test(u)) { reg.gaEnvios++; return r.abort(); }
+                if (u.startsWith(FUNCIONES) && r.method() !== 'GET') { reg.pagos.push(u.split('/').pop().split('?')[0]); return r.abort(); }
+                if (bloquear.some(b => u.includes(b))) return r.abort();
+                r.continue();
+            });
+            return await trabajo(page, reg);
         } catch (e) {
-            falla(area, `\`/${ruta}\` no cargó: ${e.message.split('\n')[0]}`);
+            if (intento < INTENTOS && esCaidaDeChrome(e)) { await relanzarNavegador(); continue; }
+            throw e;
+        } finally {
+            if (page) await page.close().catch(() => {});
         }
-        await page.close();
+    }
+}
+
+async function chequearPaginas(paginasHtml) {
+    const rutas = paginasHtml.map(r => r.replace(/index\.html$/, ''));
+    const area = 'Páginas publicadas';
+    for (let i = 0; i < rutas.length; i++) {
+        const ruta = rutas[i];
+        try {
+            await conPagina({}, async (page, reg) => {
+                try {
+                    const resp = await page.goto(`${SITIO}/${ruta}`, { waitUntil: 'load', timeout: 45000 });
+                    await espera(1500);
+                    const status = resp ? resp.status() : 0;
+                    const ga = await page.evaluate(id => typeof window.gtag === 'function' &&
+                        (window.dataLayer || []).some(a => a && a[0] === 'config' && a[1] === id), GA_ID);
+                    if (status >= 400) falla(area, `\`/${ruta}\` devuelve ${status}`);
+                    reg.rotos.forEach(r => falla(area, `\`/${ruta}\` pide un archivo que no está: ${r}`));
+                    const errores = [...new Set(reg.errores)];
+                    if (errores.length) (CLAVE.includes(ruta) ? falla : aviso)(area, `\`/${ruta}\` tiene errores de JavaScript: ${errores.slice(0, 3).join(' · ')}`);
+                    if (!ga && !SIN_GA.includes(ruta)) aviso('Google Analytics', `\`/${ruta}\` no tiene GA4 (${GA_ID})`);
+                    if (status < 400 && !reg.rotos.length && !errores.length) ok(area, `\`/${ruta}\``);
+                } catch (e) {
+                    if (esCaidaDeChrome(e)) throw e;
+                    falla(area, `\`/${ruta}\` no cargó: ${e.message.split('\n')[0]}`);
+                }
+            });
+        } catch (e) {
+            e.sinChequear = `${rutas.length - i} de ${rutas.length} páginas quedaron sin chequear`;
+            throw e;
+        }
     }
 }
 
 // Circuito de compra: lo que ve quien llega desde un anuncio.
-async function chequearCompraLilith(browser) {
+async function chequearCompraLilith() {
     const area = 'Compra en /lilith';
     const utm = 'utm_source=chequeo&utm_medium=bot&utm_campaign=chequeo';
     const casos = [
@@ -309,63 +364,64 @@ async function chequearCompraLilith(browser) {
         { nombre: 'celular, con el motor de la animación caído', ancho: 390, alto: 800, movimiento: 'no-preference', bloquear: ['recorrido.js'] },
     ];
     for (const c of casos) {
-        const { page, reg } = await nuevaPagina(browser, c);
-        const problemas = [];
-        try {
-            await page.goto(`${SITIO}/lilith?${utm}#curso`, { waitUntil: 'load', timeout: 45000 });
-            await espera(3000);
-            const url = page.url();
-            if (!url.includes(utm) || !url.endsWith('#curso')) problemas.push(`la redirección perdió los UTM o el ancla (quedó ${url})`);
+        await conPagina(c, async (page, reg) => {
+            const problemas = [];
+            try {
+                await page.goto(`${SITIO}/lilith?${utm}#curso`, { waitUntil: 'load', timeout: 45000 });
+                await espera(3000);
+                const url = page.url();
+                if (!url.includes(utm) || !url.endsWith('#curso')) problemas.push(`la redirección perdió los UTM o el ancla (quedó ${url})`);
 
-            const estado = await page.evaluate(() => {
-                const visible = el => {
-                    if (!el) return 'no existe';
-                    const caja = el.closest('.efecto-texto');
-                    if (caja) caja.scrollTop = el.offsetTop - caja.clientHeight / 2;
-                    const r = el.getBoundingClientRect();
-                    if (r.bottom <= 0 || r.top >= innerHeight) return 'fuera de pantalla';
-                    let op = 1; for (let e = el; e; e = e.parentElement) op *= parseFloat(getComputedStyle(e).opacity);
-                    if (op < 0.9) return 'transparente';
-                    const arriba = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20));
-                    return arriba && (arriba === el || el.contains(arriba)) ? 'ok' : 'tapado';
-                };
-                const wa = document.getElementById('wa-comprobante-lilith');
-                const loading = document.getElementById('loading-pago-lilith');
-                return {
-                    titulo: visible(document.querySelector('#curso h2')),
-                    claseGratis: visible(document.querySelector('#curso .btn-clase-gratis')),
-                    mp: visible(document.getElementById('btn-pagar-mp-lilith')),
-                    paypal: visible(document.getElementById('btn-pagar-paypal-lilith')),
-                    whatsapp: wa ? wa.href : '',
-                    cargando: loading ? getComputedStyle(loading).display : 'none',
-                    visibleMedido: (window.dataLayer || []).some(a => a && a[0] === 'event' && a[1] === 'seccion_visible' && a[2] && a[2].seccion === 'curso'),
-                };
-            });
-            for (const [k, nombre] of [['titulo', 'el título del curso'], ['claseGratis', 'el botón de la clase gratis'], ['mp', 'el botón de Mercado Pago'], ['paypal', 'el botón de PayPal']]) {
-                if (estado[k] !== 'ok') problemas.push(`${nombre}: ${estado[k]}`);
-            }
-            if (!estado.whatsapp.startsWith(WHATSAPP_COMPROBANTES + '?text=') || !decodeURIComponent(estado.whatsapp).includes('Luna Negra')) problemas.push(`el WhatsApp del comprobante apunta a ${estado.whatsapp || '(nada)'}`);
-            if (estado.cargando !== 'none') problemas.push('"Preparando tu pago..." se ve al cargar');
-            if (!estado.visibleMedido) problemas.push('no se midió seccion_visible (seccion=curso) en GA4');
+                const estado = await page.evaluate(() => {
+                    const visible = el => {
+                        if (!el) return 'no existe';
+                        const caja = el.closest('.efecto-texto');
+                        if (caja) caja.scrollTop = el.offsetTop - caja.clientHeight / 2;
+                        const r = el.getBoundingClientRect();
+                        if (r.bottom <= 0 || r.top >= innerHeight) return 'fuera de pantalla';
+                        let op = 1; for (let e = el; e; e = e.parentElement) op *= parseFloat(getComputedStyle(e).opacity);
+                        if (op < 0.9) return 'transparente';
+                        const arriba = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20));
+                        return arriba && (arriba === el || el.contains(arriba)) ? 'ok' : 'tapado';
+                    };
+                    const wa = document.getElementById('wa-comprobante-lilith');
+                    const loading = document.getElementById('loading-pago-lilith');
+                    return {
+                        titulo: visible(document.querySelector('#curso h2')),
+                        claseGratis: visible(document.querySelector('#curso .btn-clase-gratis')),
+                        mp: visible(document.getElementById('btn-pagar-mp-lilith')),
+                        paypal: visible(document.getElementById('btn-pagar-paypal-lilith')),
+                        whatsapp: wa ? wa.href : '',
+                        cargando: loading ? getComputedStyle(loading).display : 'none',
+                        visibleMedido: (window.dataLayer || []).some(a => a && a[0] === 'event' && a[1] === 'seccion_visible' && a[2] && a[2].seccion === 'curso'),
+                    };
+                });
+                for (const [k, nombre] of [['titulo', 'el título del curso'], ['claseGratis', 'el botón de la clase gratis'], ['mp', 'el botón de Mercado Pago'], ['paypal', 'el botón de PayPal']]) {
+                    if (estado[k] !== 'ok') problemas.push(`${nombre}: ${estado[k]}`);
+                }
+                if (!estado.whatsapp.startsWith(WHATSAPP_COMPROBANTES + '?text=') || !decodeURIComponent(estado.whatsapp).includes('Luna Negra')) problemas.push(`el WhatsApp del comprobante apunta a ${estado.whatsapp || '(nada)'}`);
+                if (estado.cargando !== 'none') problemas.push('"Preparando tu pago..." se ve al cargar');
+                if (!estado.visibleMedido) problemas.push('no se midió seccion_visible (seccion=curso) en GA4');
 
-            if (c.pagar) {
-                await page.evaluate(() => document.getElementById('btn-pagar-mp-lilith').click());
-                for (let i = 0; i < 16 && !reg.pagos.includes('crearPago'); i++) await espera(500);
-                if (!reg.pagos.includes('crearPago')) problemas.push('"Pagar con Mercado Pago" no llama al servidor de pagos');
+                if (c.pagar) {
+                    await page.evaluate(() => document.getElementById('btn-pagar-mp-lilith').click());
+                    for (let i = 0; i < 16 && !reg.pagos.includes('crearPago'); i++) await espera(500);
+                    if (!reg.pagos.includes('crearPago')) problemas.push('"Pagar con Mercado Pago" no llama al servidor de pagos');
+                }
+                reg.rotos.forEach(r => problemas.push(`falta un archivo: ${r}`));
+            } catch (e) {
+                if (esCaidaDeChrome(e)) throw e;
+                problemas.push(`no cargó: ${e.message.split('\n')[0]}`);
             }
-            reg.rotos.forEach(r => problemas.push(`falta un archivo: ${r}`));
-        } catch (e) {
-            problemas.push(`no cargó: ${e.message.split('\n')[0]}`);
-        }
-        if (problemas.length) problemas.forEach(p => falla(area, `${c.nombre}: ${p}`));
-        else ok(area, `${c.nombre}: entra por #curso con UTM, todo visible${c.pagar ? ' y el pago responde' : ''}`);
-        await page.close();
+            if (problemas.length) problemas.forEach(p => falla(area, `${c.nombre}: ${p}`));
+            else ok(area, `${c.nombre}: entra por #curso con UTM, todo visible${c.pagar ? ' y el pago responde' : ''}`);
+        });
     }
 }
 
 // Cada aula, sin sesion iniciada: el boton "Mirar clase gratis" tiene que
 // cargar la Clase 1 sin pedir cuenta (es el regalo).
-async function chequearAulasSinLogin(browser) {
+async function chequearAulasSinLogin() {
     const area = 'Clase gratis sin iniciar sesión';
     const servidorTxt = readFileSync(join(RAIZ, 'functions', 'index.js'), 'utf8');
     const registrados = ((servidorTxt.match(/const CURSO_URLS\s*=\s*\{([\s\S]*?)\};/) || [])[1] || '');
@@ -373,66 +429,76 @@ async function chequearAulasSinLogin(browser) {
         .filter(r => r.endsWith('/index.html')).map(r => r.split('/')[0])
         .filter(slug => registrados.includes(`'/escuela/abierta/${slug}/'`));
     for (const slug of aulas) {
-        const { page, reg } = await nuevaPagina(browser);
-        try {
-            await page.goto(`${SITIO}/escuela/abierta/${slug}/`, { waitUntil: 'load', timeout: 45000 });
-            let boton = null;
-            for (let i = 0; i < 20 && !boton; i++) { await espera(500); boton = await page.$('.clase-gate-play'); }
-            if (!boton) { falla(area, `\`${slug}\`: no aparece el botón "Mirar clase gratis"`); await page.close(); continue; }
-            await page.evaluate(() => document.querySelector('.clase-gate-play').click());
-            const modalLogin = await page.evaluate(() => !!document.querySelector('#aula-login-modal.active'));
-            if (modalLogin) { falla(area, `\`${slug}\`: el botón pide iniciar sesión`); await page.close(); continue; }
-            let st = null;
-            for (let i = 0; i < 20; i++) {
-                await espera(500);
-                st = await page.evaluate(() => {
-                    const f = document.querySelector('.clase-item iframe');
-                    if (!f) return { problema: 'no hay video en la clase 1' };
-                    const visible = getComputedStyle(f).display !== 'none' && f.getBoundingClientRect().height > 50;
-                    return { src: f.src || '', visible, pideLogin: !!document.querySelector('.clase-gate-play') };
-                });
-                if (st.problema || (st.src && st.visible)) break;
+        await conPagina({}, async (page) => {
+            try {
+                await page.goto(`${SITIO}/escuela/abierta/${slug}/`, { waitUntil: 'load', timeout: 45000 });
+                let boton = null;
+                for (let i = 0; i < 20 && !boton; i++) { await espera(500); boton = await page.$('.clase-gate-play'); }
+                if (!boton) { falla(area, `\`${slug}\`: no aparece el botón "Mirar clase gratis"`); return; }
+                await page.evaluate(() => document.querySelector('.clase-gate-play').click());
+                const modalLogin = await page.evaluate(() => !!document.querySelector('#aula-login-modal.active'));
+                if (modalLogin) { falla(area, `\`${slug}\`: el botón pide iniciar sesión`); return; }
+                let st = null;
+                for (let i = 0; i < 20; i++) {
+                    await espera(500);
+                    st = await page.evaluate(() => {
+                        const f = document.querySelector('.clase-item iframe');
+                        if (!f) return { problema: 'no hay video en la clase 1' };
+                        const visible = getComputedStyle(f).display !== 'none' && f.getBoundingClientRect().height > 50;
+                        return { src: f.src || '', visible, pideLogin: !!document.querySelector('.clase-gate-play') };
+                    });
+                    if (st.problema || (st.src && st.visible)) break;
+                }
+                if (st.problema) falla(area, `\`${slug}\`: ${st.problema}`);
+                else if (!st.src || !st.visible) falla(area, `\`${slug}\`: al tocar "Mirar clase gratis" no cargó el video`);
+                else ok(area, `\`${slug}\`: "Mirar clase gratis" carga la clase 1 sin cuenta`);
+            } catch (e) {
+                if (esCaidaDeChrome(e)) throw e;
+                falla(area, `\`${slug}\`: no cargó: ${e.message.split('\n')[0]}`);
             }
-            if (st.problema) falla(area, `\`${slug}\`: ${st.problema}`);
-            else if (!st.src || !st.visible) falla(area, `\`${slug}\`: al tocar "Mirar clase gratis" no cargó el video`);
-            else ok(area, `\`${slug}\`: "Mirar clase gratis" carga la clase 1 sin cuenta`);
-        } catch (e) { falla(area, `\`${slug}\`: no cargó: ${e.message.split('\n')[0]}`); }
-        await page.close();
+        });
     }
 }
 
-async function chequearLinaje(browser) {
+async function chequearLinaje() {
     const area = '/linaje';
     for (const movimiento of ['no-preference', 'reduce']) {
-        const { page } = await nuevaPagina(browser, { movimiento });
-        try {
-            await page.goto(`${SITIO}/linaje/#seminario-linaje`, { waitUntil: 'load', timeout: 45000 });
-            await espera(2500);
-            const v = await page.evaluate(() => {
-                const el = document.querySelector('#seminario-linaje h2');
-                if (!el) return 'no existe';
-                const r = el.getBoundingClientRect();
-                let op = 1; for (let e = el; e; e = e.parentElement) op *= parseFloat(getComputedStyle(e).opacity);
-                return r.bottom > 0 && r.top < innerHeight && op > 0.9 ? 'ok' : 'no se ve';
-            });
-            const modo = movimiento === 'reduce' ? 'sin animación' : 'con animación';
-            if (v === 'ok') ok(area, `${modo}: el seminario se ve al entrar por su ancla`);
-            else falla(area, `${modo}: el título del seminario ${v}`);
-        } catch (e) { falla(area, `no cargó: ${e.message.split('\n')[0]}`); }
-        await page.close();
+        await conPagina({ movimiento }, async (page) => {
+            try {
+                await page.goto(`${SITIO}/linaje/#seminario-linaje`, { waitUntil: 'load', timeout: 45000 });
+                await espera(2500);
+                const v = await page.evaluate(() => {
+                    const el = document.querySelector('#seminario-linaje h2');
+                    if (!el) return 'no existe';
+                    const r = el.getBoundingClientRect();
+                    let op = 1; for (let e = el; e; e = e.parentElement) op *= parseFloat(getComputedStyle(e).opacity);
+                    return r.bottom > 0 && r.top < innerHeight && op > 0.9 ? 'ok' : 'no se ve';
+                });
+                const modo = movimiento === 'reduce' ? 'sin animación' : 'con animación';
+                if (v === 'ok') ok(area, `${modo}: el seminario se ve al entrar por su ancla`);
+                else falla(area, `${modo}: el título del seminario ${v}`);
+            } catch (e) {
+                if (esCaidaDeChrome(e)) throw e;
+                falla(area, `no cargó: ${e.message.split('\n')[0]}`);
+            }
+        });
     }
 }
 
 // ---------------------------------------------------------------
 // Informe
 // ---------------------------------------------------------------
+let chequeoIncompleto = false;
+
 function informe() {
     const fallas = resultados.filter(r => r.nivel === 'falla');
     const avisos = resultados.filter(r => r.nivel === 'aviso');
     const oks = resultados.filter(r => r.nivel === 'ok');
     const fecha = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
     const lineas = [];
-    lineas.push(fallas.length ? `## 🔴 ${fallas.length} problema(s) en sebabru.com` : '## 🟢 sebabru.com funciona bien');
+    // Un chequeo que no pudo mirar todo no dice que todo anda bien.
+    lineas.push(fallas.length ? `## 🔴 ${fallas.length} problema(s) en sebabru.com`
+        : chequeoIncompleto ? '## 🟡 El chequeo quedó incompleto' : '## 🟢 sebabru.com funciona bien');
     lineas.push(`_Chequeo del ${fecha}. ${oks.length} controles bien, ${fallas.length} fallas, ${avisos.length} avisos._`, '');
     const grupo = (titulo, items) => {
         if (!items.length) return;
@@ -462,22 +528,33 @@ chequearPrecios();
 
 if (!process.env.SOLO_ESTATICO) {
     await chequearServidor();
-    const { default: puppeteer } = await import('puppeteer');
-    const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-    try {
-        await chequearCompraLilith(browser);
-        await chequearLinaje(browser);
-        await chequearAulasSinLogin(browser);
-        await chequearPaginas(browser, paginas);
-    } catch (e) {
-        // Chrome a veces se cae solo en el runner (ej: "Session with given
-        // id not found"). Si no se atrapa aca el chequeo entero revienta
-        // antes de escribir informe.md, y el paso que abre el issue falla
-        // por archivo inexistente en vez de avisar lo que realmente paso.
-        falla('Chequeo con navegador', `Se cortó antes de terminar: ${e.message.split('\n')[0]}`);
-    } finally {
-        await browser.close().catch(() => {});
+    // Cada grupo se cae solo: antes compartian un try, asi que el primero
+    // que reventaba se llevaba a los que faltaban.
+    const pasos = [
+        ['Compra en /lilith', () => chequearCompraLilith()],
+        ['/linaje', () => chequearLinaje()],
+        ['Clase gratis sin iniciar sesión', () => chequearAulasSinLogin()],
+        ['Páginas publicadas', () => chequearPaginas(paginas)],
+    ];
+    let cortado = false;
+    for (const [area, paso] of pasos) {
+        try {
+            await paso();
+        } catch (e) {
+            cortado = true;
+            const detalle = String((e && e.message) || e).split('\n')[0].replace(/\.$/, '');
+            const resto = (e && e.sinChequear) || 'ese grupo quedó sin chequear';
+            chequeoIncompleto = true;
+            // Una caida de Chrome que sobrevivio a tres navegadores es del
+            // runner, no del sitio: avisa y no abre issue. Un error nuestro
+            // en el script si es falla.
+            (esCaidaDeChrome(e) ? aviso : falla)('Chequeo con navegador', `No se pudo terminar «${area}»: ${detalle} (${resto}).`);
+        }
     }
+    await cerrarNavegador();
+    // Si quedo algo sin mirar, el workflow no cierra el issue abierto: el
+    // chequeo salio con 0 pero no vio el sitio entero.
+    if (cortado && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'incompleto=true\n');
 }
 
 const { texto, fallas } = informe();

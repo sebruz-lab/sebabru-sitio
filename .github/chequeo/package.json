@@ -4,5 +4,5 @@
   "type": "module",
   "description": "Chequeo automatico de sebabru.com (ver chequeo.mjs)",
   "scripts": { "chequeo": "node chequeo.mjs" },
-  "dependencies": { "puppeteer": "^23.11.1" }
+  "dependencies": { "puppeteer": "26.0.0" }
 }

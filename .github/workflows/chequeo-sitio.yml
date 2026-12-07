@@ -34,9 +34,18 @@ jobs:
         with:
           node-version: 20
 
+      # El Chrome lo baja el postinstall de puppeteer. Va cacheado y con
+      # lockfile: sin eso la version cambiaba sola de un dia al otro, y una
+      # caida del navegador no se podia comparar con la del dia anterior.
+      - name: Caché del Chrome del chequeo
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-${{ runner.os }}-${{ hashFiles('.github/chequeo/package-lock.json') }}
+
       - name: Instalar Chrome para el chequeo
         working-directory: .github/chequeo
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Esperar a que el deploy termine de propagarse
         if: github.event_name == 'workflow_run'
@@ -59,8 +68,10 @@ jobs:
             gh issue create --title "🔴 Chequeo del sitio: hay problemas en sebabru.com" --body-file .github/chequeo/informe.md
           fi
 
+      # Si el chequeo no pudo mirar todo (se cayo Chrome) sale con 0, pero
+      # no vio el sitio entero: no cierra un issue que sigue abierto.
       - name: Cerrar el aviso si ya anda todo
-        if: success()
+        if: success() && steps.chequeo.outputs.incompleto != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
