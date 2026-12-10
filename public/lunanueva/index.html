@@ -13,11 +13,11 @@
     <meta name="apple-mobile-web-app-title" content="Seba Bru">
 
     <!-- Open Graph / WhatsApp preview -->
-    <meta name="description" content="El informe de cada luna nueva, y la calculadora para saber en qué casa de tu carta cae.">
+    <meta name="description" content="¿Querés saber qué trae la Luna NUEVA?">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://sebabru.com/lunanueva/">
     <meta property="og:title" content="Luna nueva">
-    <meta property="og:description" content="El informe de cada luna nueva, y la calculadora para saber en qué casa de tu carta cae.">
+    <meta property="og:description" content="¿Querés saber qué trae la Luna NUEVA?">
     <meta property="og:image" content="https://sebabru.com/img/lunas/nuevasagi26.webp">
     <meta property="og:site_name" content="Seba Bru Astrología">
     
@@ -103,7 +103,7 @@
 
         <header class="main-header" style="padding-top: 120px;">
             <h1 class="luna-accent">Luna nueva</h1>
-            <h3 style="color: #fff; opacity: 0.8;">El informe de cada luna nueva, y la calculadora para saber en qué casa de tu carta cae.</h3>
+            <h3 style="color: #fff; opacity: 0.8;">¿Querés saber qué trae la Luna NUEVA?</h3>
         </header>
 
         <!-- LA LUNACION EN CURSO -->
@@ -124,21 +124,24 @@
             </div>
         </section>
 
-        <!-- LA CALCULADORA -->
+        <!-- TODAS LAS LUNAS -->
         <section class="section-container fade-in-element">
-            <h2 style="text-align: center; margin-bottom: 40px;" class="luna-accent">¿Cómo sé en qué casa me cae esta luna?</h2>
-            <div style="max-width: 560px; margin: 0 auto;">
-                <!-- La calculadora la arma /calc-lunacion.js: no tocar el div. -->
-                <div data-calc-lunacion></div>
+            <h2 style="text-align: center; margin-bottom: 24px;" class="luna-accent">Todas las lunas nuevas</h2>
+            <!-- LISTADO-LUNANUEVA:inicio -->
+            <!-- La lunacion nueva se agrega aca arriba: la ultima primero.
+                 Mismo contrato de marcas que /kit/index.html, para que un
+                 script la pueda insertar sin pisar el resto de la pagina. -->
+            <div class="signos-index-grid" style="margin: 0 auto 28px;">
+                <a href="/lunanueva/sagitario26/" class="signo-card" style="--tema: var(--luna-theme);">
+                    <h3>Sagitario</h3>
+                    <p style="margin: 0; font-size: 0.8rem; opacity: 0.6; text-align: center;">8/12</p>
+                </a>
+                <a href="/lunanueva/escorpio26/" class="signo-card" style="--tema: var(--luna-theme);">
+                    <h3>Escorpio</h3>
+                    <p style="margin: 0; font-size: 0.8rem; opacity: 0.6; text-align: center;">9/11</p>
+                </a>
             </div>
-        </section>
-
-        <!-- INFORMES ANTERIORES -->
-        <section class="section-container fade-in-element">
-            <h2 style="text-align: center; margin-bottom: 24px;" class="luna-accent">Informes anteriores</h2>
-            <ul class="lista-lunas" style="list-style: none; padding: 0; max-width: 560px; margin: 0 auto 28px;">
-                <li style="text-align: center; margin-bottom: 10px;"><a href="/lunanueva/escorpio26/" style="color: inherit;">Luna nueva en Escorpio</a> <span style="opacity: 0.6;">&bull; 9/11 &bull; Temblar</span></li>
-            </ul>
+            <!-- LISTADO-LUNANUEVA:fin -->
             <p style="text-align: center; max-width: 560px; margin: 0 auto;">Los informes anteriores est&aacute;n en <a href="https://substack.com/@sebastianbru?r=8grh5a&amp;utm_campaign=profile&amp;utm_medium=profile-page" target="_blank" rel="noopener noreferrer">Substack</a>. Los que salgan de ac&aacute; en adelante quedan en esta p&aacute;gina.</p>
         </section>
 
@@ -152,6 +155,56 @@
                 <a href="https://chat.whatsapp.com/JK6IVY51OdtKoP0rulrm4G" target="_blank" rel="noopener noreferrer" class="btn-sutil" style="text-align: center; font-size: 0.75rem;">O sumate a la comunidad de WhatsApp</a>
             </div>
         </section>
+
+<section class="seccion-podcast-luna" id="podcast">
+    <div class="podcast-container">
+        
+        <header class="podcast-header">
+            <h2>escuchá el podcast!</h2>
+        </header>
+        
+        <div class="podcast-media-row">
+            
+            <article class="podcast-card">
+                <div class="etiqueta-plataforma etiqueta-spotify">
+                    <i class="fa-brands fa-spotify"></i> Spotify
+                </div>
+                <div class="iframe-container">
+                    <iframe style="border-radius:0 0 12px 12px; display:block;" src="https://open.spotify.com/embed/show/3pUBeAtMJw2WY3ykB82Tw3/video?utm_source=generator" width="100%" height="352" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+                </div>
+            </article>
+
+            <article class="podcast-card">
+                <div class="etiqueta-plataforma etiqueta-youtube">
+                    <i class="fa-brands fa-youtube"></i> YouTube
+                </div>
+                <div class="iframe-container">
+                    <iframe loading="lazy" style="border-radius:0 0 12px 12px; display:block;" width="100%" height="352" src="https://www.youtube.com/embed/videoseries?si=toy1NWiMo_YG71Ow&list=PLxMY1XMl9aPWFsQtElx1EZcAoPyMCEYby" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                </div>
+            </article>
+
+        </div>
+        
+        <div class="podcast-info">
+            <h3>Kit astrológico para habitar la tierra</h3>
+            <p>Los acontecimientos celestes pueden ser el ruido que enturbia nuestra vida o la melodía que nos permite improvisar. En este podcast semanal voy a intentar describir el cielo para invitarte a mirar de otro modo lo que te pasa.</p>
+            <p>Si todo sale bien, además del análisis de tránsitos semanales haré algún que otro contenido más imperecedero para acompañarte en los días de la vida.</p>
+            
+            <p class="cita-destacada" style="text-align: right; margin-bottom: 0;">
+                "Improvisar es unirse al mundo, confundirse con él."
+            </p>
+            <p style="text-align: right; margin-top: 5px; opacity: 0.8;"> 
+                — Deleuze y Guattari.
+            </p>
+
+            <div class="grupo-botones-podcast">
+                <a href="https://open.spotify.com/show/3pUBeAtMJw2WY3ykB82Tw3?si=1c6cfcdda2704c49" target="_blank" rel="noopener noreferrer" class="btn-sutil"><i class="fa-brands fa-spotify"></i> Escuchar en Spotify</a>
+                <a href="https://www.youtube.com/channel/UCq8JIRys2f2H0-rzH58tR3w" target="_blank" rel="noopener noreferrer" class="btn-sutil"><i class="fa-brands fa-youtube"></i> Canal de YouTube</a>
+            </div>
+        </div>
+
+    </div>
+</section>
 
     </div>
 
@@ -179,7 +232,6 @@
   gtag('config', 'G-GDLRMR5D57');
 </script>
     <script src="/script.js"></script>
-    <script type="module" src="/calc-lunacion.js?v=3"></script>
     <script src="/suscribirse.js?v=11" defer></script>
 
 
@@ -191,7 +243,7 @@
             "@type": "CollectionPage",
             "@id": "https://sebabru.com/lunanueva/#pagina",
             "name": "Luna nueva",
-            "description": "El informe de cada luna nueva, y la calculadora para saber en qué casa de tu carta cae.",
+            "description": "¿Querés saber qué trae la Luna NUEVA?",
             "inLanguage": "es",
             "isAccessibleForFree": true,
             "url": "https://sebabru.com/lunanueva/",
