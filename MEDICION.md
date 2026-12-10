@@ -170,3 +170,38 @@ sobrevive a un cambio de herramienta:
   formaciones, opcional, en la columna "Cómo llegó" de la planilla y del
   padrón. Es lo que la utm no puede decir: por qué link entró no es lo mismo
   que qué la decidió.
+
+---
+
+## Cómo se escribe una utm (desde el 10/12/2026)
+
+Una sola forma por red, en minúscula y sin acentos. Antes Instagram aparecía
+en GA4 partido en seis filas (`ig/social`, `instagram/manychat`, `links/bio` y
+tres referidos sin etiquetar) y ninguna parecía importante, cuando juntas eran
+el canal más grande del sitio: unas 760 visitas en 28 días.
+
+| dónde está el enlace | utm_source | utm_medium |
+|---|---|---|
+| bio de Instagram (lleva a `/links/`) | `instagram` | `bio` |
+| mensaje automático de ManyChat | `instagram` | `manychat` |
+| historia de Instagram | `instagram` | `historia` |
+| mensaje directo a mano | `instagram` | `dm` |
+| comunidad de WhatsApp | `whatsapp` | `comunidad` |
+| estado de WhatsApp | `whatsapp` | `estado` |
+| mailing de Brevo | `mail` | `newsletter` (lo pone `brevo-campania.js`) |
+
+`utm_campaign` dice **qué** se promociona (`ebook-dic`, `wrapped2026`,
+`regalo2026`), no dónde: así la misma campaña se compara entre canales.
+
+Dos reglas que no son de estilo:
+
+- **Nunca una utm en un enlace interno.** En GA4 una utm abre una sesión nueva,
+  así que le roba la visita al canal que la trajo. Es lo que hacía `/links/`
+  con `utm_source=links`: quien llegaba desde la bio quedaba contado como
+  "links". Un clic adentro del sitio se mide con `data-ga` (en `/links/` es
+  `links_clic`, con `data-ga-destino`).
+- **Un enlace sin utm desde Instagram o WhatsApp no se pierde, pero se
+  desdibuja.** Instagram llega como `l.instagram.com / referral`, sin decir si
+  fue la bio, una historia o ManyChat. WhatsApp ni siquiera manda el referido:
+  cae en `(direct)`, que es donde hoy está la mayoría de las conversiones sin
+  explicar.
