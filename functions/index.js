@@ -3631,6 +3631,7 @@ exports.adminPadron = functions.https.onCall(async (data, context) => {
         cursoId, nombreCurso: nombres[cursoId] || cursoId,
         total: 0, activos: 0, bajas: 0, alDia: 0, atrasados: 0,
         anualPagado: 0, becas: 0, sinPlan: 0, sinFecha: 0, cobrado: 0, aCobrar: 0,
+        falta: 0, sinTotal: 0,
       });
       c.total++;
       if ((v.estado || 'activo') === 'baja') { c.bajas++; continue; }
@@ -3638,7 +3639,20 @@ exports.adminPadron = functions.https.onCall(async (data, context) => {
 
       const deuda = deudaDeLaFila(v);
       c.cobrado += deuda.pagado;
-      if (deuda.total) c.aCobrar += deuda.total;
+      // Lo que falta se suma fila por fila, y NUNCA como "acordado menos
+      // cobrado": aCobrar junta solo a quienes tienen total cargado a mano y
+      // cobrado junta los pagos de todos, asi que la resta entre los dos
+      // agregados no es de la misma gente. Daba negativo y lo tapaba un
+      // Math.max, o sea un "Falta $0" que en realidad decia que la cuenta no
+      // cierra. Una fila sin monto acordado no aporta un peso inventado -- el
+      // arancel de lista no sirve, los descuentos son personales -- y se
+      // cuenta aparte para que no desaparezca de la pantalla.
+      if (deuda.total) {
+        c.aCobrar += deuda.total;
+        c.falta += Math.max(0, deuda.saldo || 0);
+      } else if (deuda.estado === 'al_dia' || deuda.estado === 'atrasado' || deuda.estado === 'pagado') {
+        c.sinTotal++;
+      }
 
       if (deuda.estado === 'beca') c.becas++;
       else if (deuda.estado === 'sin_plan') c.sinPlan++;

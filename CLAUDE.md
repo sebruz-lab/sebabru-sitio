@@ -367,6 +367,23 @@ ajusta al texto y aun asi no se centra, era la trampa 1.
   navegador: si no, la grilla de un curso y la vista general de deudores
   podrían decir cosas distintas. Devuelve siempre la misma forma, con plan o
   sin plan.
+- **"Falta" se suma fila por fila, nunca como "acordado menos cobrado"**
+  (arreglado el 10/12/2026). Hasta esa fecha la tarjeta de la planilla hacía
+  `Math.max(0, aCobrar - cobrado)`, y las dos sumas **no son de la misma
+  gente**: `aCobrar` junta sólo a quienes tienen `plan.total` cargado a mano y
+  `cobrado` junta los pagos de todos. Con una fila anual paga y dos sin monto
+  acordado la resta daba negativo y el `Math.max` la mostraba como **"Falta
+  $0"**, que se lee como "no falta nada" y lo que decía era que la cuenta no
+  cierra. Ahora suma `deuda.saldo` de cada fila, el rótulo dice **Acordado**
+  (no "A cobrar", que se leía como deuda) y la vista rápida muestra Falta
+  también, con el mismo cálculo del servidor.
+- **Una fila sin `total` se cuenta en "Sin monto acordado" y no aporta un
+  peso.** No se le pone el arancel de lista: los descuentos son personales (es
+  la misma razón por la que `total` nunca se siembra). El renglón aparece sólo
+  si hay alguna, y están ahí para que no desaparezcan de la pantalla: son
+  justamente las filas sobre las que hay algo que decidir. Entran las que
+  tienen plan y pagan (`al_dia`, `atrasado`, `pagado`); beca y `sin_plan` ya
+  tienen su propio renglón.
 - **Sin `plan.desde` nada figura atrasado**, y está bien que sea así: no se
   puede deber un mes que no se sabe cuándo venció. Esa fila sale como
   `sin_fecha`, visible y aparte. El tipo de plan sale de `campos.formaPago` si

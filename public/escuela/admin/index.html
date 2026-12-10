@@ -2508,6 +2508,13 @@
         const anualPagado = activos.filter(f => (f.deuda || {}).estado === 'pagado' && (f.deuda || {}).tipo === 'anual').length;
         const cobrado = activos.reduce((a, f) => a + ((f.deuda || {}).pagado || 0), 0);
         const aCobrar = activos.reduce((a, f) => a + ((f.deuda || {}).total || 0), 0);
+        // "Falta" es la suma de los saldos fila por fila, nunca acordado menos
+        // cobrado: las dos sumas no son de la misma gente. Y quien todavía no
+        // tiene monto acordado se cuenta aparte en vez de desaparecer de la
+        // tarjeta, que es la única fila sobre la que hay algo que decidir.
+        const falta = activos.reduce((a, f) => a + Math.max(0, (f.deuda || {}).saldo || 0), 0);
+        const sinTotal = activos.filter(f => ['al_dia', 'atrasado', 'pagado'].includes((f.deuda || {}).estado)
+            && !(f.deuda || {}).total).length;
         totales.innerHTML = `<div class="pad-tarjetas"><div class="pad-tarjeta"><h4>Esta formación</h4><dl>
                 <dt>Activos</dt><dd>${activos.length}</dd>
                 <dt>Al día</dt><dd>${cuenta('al_dia') + cuenta('pagado') - anualPagado}</dd>
@@ -2515,8 +2522,9 @@
                 <dt>Anual pagado</dt><dd>${anualPagado}</dd>
                 <dt>Sin plan</dt><dd>${cuenta('sin_plan') + cuenta('sin_fecha')}</dd>
                 <dt>Cobrado</dt><dd>${escapeHtml(pesos(cobrado))}</dd>
-                <dt>A cobrar</dt><dd>${escapeHtml(aCobrar ? pesos(aCobrar) : '—')}</dd>
-                <dt>Falta</dt><dd>${escapeHtml(aCobrar ? pesos(Math.max(0, aCobrar - cobrado)) : '—')}</dd>
+                <dt>Acordado</dt><dd>${escapeHtml(aCobrar ? pesos(aCobrar) : '—')}</dd>
+                <dt>Falta</dt><dd>${escapeHtml(aCobrar ? pesos(falta) : '—')}</dd>
+                ${sinTotal ? `<dt>Sin monto acordado</dt><dd>${sinTotal}</dd>` : ''}
             </dl></div></div>`;
 
         const cuerpo = filas.map(f => {
@@ -3183,6 +3191,7 @@
         const t = {
             total: 0, activos: 0, bajas: 0, alDia: 0, atrasados: 0,
             anualPagado: 0, becas: 0, sinPlan: 0, sinFecha: 0, cobrado: 0, aCobrar: 0,
+            falta: 0, sinTotal: 0,
         };
         for (const c of cursos) for (const k of Object.keys(t)) t[k] += Number(c[k]) || 0;
         return t;
@@ -3197,7 +3206,9 @@
                 ${c.becas ? `<dt>Becas</dt><dd>${c.becas}</dd>` : ''}
                 <dt>Sin plan</dt><dd>${c.sinPlan + c.sinFecha}</dd>
                 <dt>Cobrado</dt><dd>${escapeHtml(pesos(c.cobrado))}</dd>
-                <dt>A cobrar</dt><dd>${escapeHtml(c.aCobrar ? pesos(c.aCobrar) : '—')}</dd>
+                <dt>Acordado</dt><dd>${escapeHtml(c.aCobrar ? pesos(c.aCobrar) : '—')}</dd>
+                <dt>Falta</dt><dd>${escapeHtml(c.aCobrar ? pesos(c.falta || 0) : '—')}</dd>
+                ${c.sinTotal ? `<dt>Sin monto acordado</dt><dd>${c.sinTotal}</dd>` : ''}
                 ${c.bajas ? `<dt>Bajas</dt><dd>${c.bajas}</dd>` : ''}
             </dl></div>`;
         return suelta ? cuerpo : '<div class="pad-tarjetas">' + cuerpo + '</div>';
