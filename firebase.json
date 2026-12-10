@@ -123,6 +123,16 @@
     ],
     "redirects": [
       {
+        "source": "/consultas/egresados",
+        "destination": "/escuela/egresadxs/",
+        "type": 301
+      },
+      {
+        "source": "/consultas/egresados/:resto*",
+        "destination": "/escuela/egresadxs/",
+        "type": 301
+      },
+      {
         "source": "/sol",
         "destination": "/carta-natal/sol/",
         "type": 301

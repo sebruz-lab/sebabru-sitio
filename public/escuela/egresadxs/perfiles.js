@@ -1,7 +1,7 @@
 // Quienes egresaron de la formacion completa (4 anos).
 //
 // Esta lista es lo unico que hay que tocar para agregar a alguien. El orden no
-// importa: la pagina los ordena sola por nombre, sin separar por ano.
+// importa: la pagina los baraja al azar en cada carga, sin separar por ano.
 //
 // Lo unico obligatorio es el nombre, escrito igual que en el titulo. Todo lo
 // demas es el perfil, y va SOLO si la persona lo mando y quiere que se publique:
@@ -16,6 +16,14 @@
 //   mail       Para el boton de mail.
 //   instagram  El usuario, sin arroba.
 //   web        URL completa, con https://
+//
+// Alcanza UN dato de contacto para que el nombre se vuelva clickeable y abra su
+// perfil. Sin ninguno aparece igual en la lista, pero sin emergente: un emergente
+// con el nombre solo parece un error.
+//
+// El dia que se arme la pagina de /consultas/ con quienes dan sesiones, el filtro
+// va a ser "tiene datos cargados" (tieneContacto, en egresadxs.js) y no un campo
+// nuevo tipo `sesiones: true`: quien ofrece sesiones es quien mando sus datos.
 //
 // Mas adelante, cuando haya certificados de los cursos sueltos, cada uno va a
 // tener su propia pagina colgando de aca (/escuela/egresadxs/<curso>/) con su
