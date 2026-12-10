@@ -367,6 +367,23 @@ ajusta al texto y aun asi no se centra, era la trampa 1.
   navegador: si no, la grilla de un curso y la vista general de deudores
   podrían decir cosas distintas. Devuelve siempre la misma forma, con plan o
   sin plan.
+- **"Falta" se suma fila por fila, nunca como "acordado menos cobrado"**
+  (arreglado el 10/12/2026). Hasta esa fecha la tarjeta de la planilla hacía
+  `Math.max(0, aCobrar - cobrado)`, y las dos sumas **no son de la misma
+  gente**: `aCobrar` junta sólo a quienes tienen `plan.total` cargado a mano y
+  `cobrado` junta los pagos de todos. Con una fila anual paga y dos sin monto
+  acordado la resta daba negativo y el `Math.max` la mostraba como **"Falta
+  $0"**, que se lee como "no falta nada" y lo que decía era que la cuenta no
+  cierra. Ahora suma `deuda.saldo` de cada fila, el rótulo dice **Acordado**
+  (no "A cobrar", que se leía como deuda) y la vista rápida muestra Falta
+  también, con el mismo cálculo del servidor.
+- **Una fila sin `total` se cuenta en "Sin monto acordado" y no aporta un
+  peso.** No se le pone el arancel de lista: los descuentos son personales (es
+  la misma razón por la que `total` nunca se siembra). El renglón aparece sólo
+  si hay alguna, y están ahí para que no desaparezcan de la pantalla: son
+  justamente las filas sobre las que hay algo que decidir. Entran las que
+  tienen plan y pagan (`al_dia`, `atrasado`, `pagado`); beca y `sin_plan` ya
+  tienen su propio renglón.
 - **Sin `plan.desde` nada figura atrasado**, y está bien que sea así: no se
   puede deber un mes que no se sabe cuándo venció. Esa fila sale como
   `sin_fecha`, visible y aparte. El tipo de plan sale de `campos.formaPago` si
@@ -1192,6 +1209,44 @@ volver a romper:
   video de cada clase. **Un origen externo nuevo pide agregarlo al `script-src`
   en el mismo commit**, y la forma de verificar es abrir el sitio en un
   navegador y mirar la consola, no leer el `firebase.json`.
+
+## El Manual de Primer Año
+
+- **Dos archivos por la misma puerta.** `/escuela/manual/` entrega el EPUB que
+  alimenta al lector (`manualEpub`) y, desde el 10/12/2026, el PDF A4 con dos
+  páginas por hoja para imprimir (`manualPdf`). Los dos viven en
+  `functions/manual/` y **no** en `public/`: desde Hosting quedarían en una URL
+  pública y cacheada por el CDN, pasable de mano en mano.
+- **El permiso está en `puedeVerManual()`, una sola vez.** Hasta esa fecha
+  estaba escrito adentro de `manualEpub`; con dos puertas al mismo contenido,
+  dos copias del permiso son dos lugares donde se desincroniza. La regla no
+  cambió: sesión más al menos un curso que no esté en `MANUAL_EXCLUIDOS`
+  (`cosito`, `leads`, `tarot`, `luna`, `lunas26`, `identidad`), o el claim de
+  admin. Es por **exclusión** a propósito: un curso nuevo habilita el manual
+  solo. Lxs leads no pasan porque tienen `cursos: []`.
+- **Bajar el PDF no contradice la decisión del 19/11/2026.** Esa decisión fue
+  que el manual se lee en línea y no se baja, y sigue en pie para el EPUB (no
+  hay botón). Lo que se baja es la **versión para imprimir**, que es otro
+  archivo y otro uso.
+- **El PDF se arma afuera**, en `C:\dev\manual` (`manual-primer-anio-A4-2en1.pdf`,
+  igual que el EPUB con `armar_epub.py --sitio`). Cada vez que cambia hay que
+  **copiarlo a `functions/manual/` y redeployar `manualPdf`**: no lo levanta
+  ningún barrido. Al copiarlo, comparar el hash con el origen — son 6,5 MB
+  escritos dentro de Google Drive, y un PDF truncado se deploya sin un solo
+  error y falla al abrirse. Hay un A5 armado en la misma carpeta que **no se
+  publica** (decisión del 10/12/2026).
+- **El techo de respuesta de una function v1 son 10 MB.** El A4 son 6,5 y entra,
+  pero el margen es chico: si el manual crece y el PDF pasa de ~9 MB, hay que ir
+  a Cloud Storage con URL firmada. Por lo mismo el tope del rate limit de
+  `manualPdf` es 10 y no 30 como el del EPUB.
+- **El paquete de deploy de functions pesa 6,5 MB más por este PDF** (de ~2,2 a
+  7,45 MB medidos), y es para **cualquier** function que se deploye, porque el
+  zip es del codebase entero. Es el precio de no usar Cloud Storage; el
+  `--only functions:<nombre>` lo acota a un zip por deploy.
+- **La puerta protege la descarga, no el archivo.** Una vez bajado es un PDF
+  común y quien lo tenga puede reenviarlo. Que cada copia lleve el mail de quien
+  la bajó se puede hacer (regenerar por persona con `pdf-lib`), pero no está
+  hecho y es bastante más caro.
 
 ## Avisos e indicaciones (la ⓘ)
 

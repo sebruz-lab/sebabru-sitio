@@ -12,7 +12,11 @@
     <meta property="og:image" content="https://sebabru.com/img/preview.webp">
     <meta property="og:site_name" content="Seba Bru Astrolog&iacute;a">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="icon" type="image/x-icon" href="../../img/favicon.ico">
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#07070a">
+    <meta name="apple-mobile-web-app-title" content="Seba Bru">
 
     <link rel="stylesheet" href="../../style.css?v=34">
     <link rel="stylesheet" href="/iconos.css?v=1">
@@ -43,6 +47,11 @@
         .manual-texto h2 { font-size: clamp(1.3rem, 3vw, 1.9rem); font-weight: 300; margin: 0 0 16px; line-height: 1.3; text-transform: none; }
         .manual-texto p { font-size: 1rem; line-height: 1.7; margin: 0 0 12px; opacity: .9; }
         .manual-texto .manual-nota { font-size: 0.82rem; opacity: 0.7; }
+        /* La nota del PDF va pegada a los botones y no al parrafo de abajo. */
+        .manual-botones + .manual-nota { margin-top: 10px; }
+        /* Vacio no deja un hueco: el :empty se encarga, sin JS. */
+        .manual-texto .manual-alerta { opacity: 0.95; margin-top: 8px; }
+        .manual-texto .manual-alerta:empty { display: none; }
         .manual-botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
         .manual-botones .btn-sutil { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-family: inherit; }
         @media (max-width: 680px) {
@@ -110,12 +119,15 @@
                 <div class="manual-texto">
                     <h3>Formaci&oacute;n &middot; primer a&ntilde;o</h3>
                     <h2>Signos, casas y ascendentes, planetas y aspectos</h2>
-                    <p>Las clases del primer a&ntilde;o, pasadas en limpio y ordenadas en cuatro bloques. Pod&eacute;s leerlo ac&aacute;, como un libro.</p>
+                    <p>Las clases del primer a&ntilde;o, pasadas en limpio y ordenadas en cuatro bloques. Pod&eacute;s leerlo ac&aacute;, como un libro, o bajarlo para imprimir.</p>
                     <p class="manual-nota">Sesi&oacute;n iniciada como <strong class="manual-email"></strong>. El lector recuerda d&oacute;nde lo dejaste.</p>
                     <div class="manual-botones">
                         <button type="button" class="btn-sutil" data-abrir-ebook data-ga="manual_leer" data-ga-origen="boton"><i class="fa-solid fa-book-open"></i> Leer el manual</button>
+                        <button type="button" id="manual-imprimir" class="btn-sutil"><i class="fa-solid fa-arrow-down"></i> Bajar para imprimir</button>
                         <button type="button" data-info="como-se-lee" data-info-titulo="C&oacute;mo se lee" aria-label="C&oacute;mo se lee el manual"></button>
                     </div>
+                    <p class="manual-nota">PDF en A4, con dos p&aacute;ginas por hoja: sale bien impreso a doble carilla. Son casi 7 MB.</p>
+                    <p id="manual-imprimir-error" class="manual-nota manual-alerta" role="status" aria-live="polite"></p>
                 </div>
             </div>
         </section>
@@ -162,7 +174,7 @@
             });
         });
     </script>
-    <script type="module" src="manual.js?v=1"></script>
+    <script type="module" src="manual.js?v=2"></script>
     <script src="../../script.js"></script>
 </body>
 </html>
