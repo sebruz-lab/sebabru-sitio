@@ -7248,6 +7248,18 @@ const MANUAL_EPUB = require('path').join(__dirname, 'manual', 'manual-primer-ani
 const MANUAL_EXCLUIDOS = new Set(['cosito', 'leads', 'tarot', 'luna', 'lunas26', 'identidad']);
 let manualEnMemoria = null;
 
+// Quien puede ver el manual, en los dos formatos. Esta aca afuera y no escrito
+// adentro de cada function a proposito: son dos puertas al mismo contenido, y
+// dos copias del permiso son dos lugares donde se desincroniza.
+async function puedeVerManual(decodedToken, userEmail) {
+  if (decodedToken.admin === true) return true;
+  const snap = await _db.collection('usuarios').doc(userEmail).get();
+  const cursos = snap.exists && Array.isArray(snap.data().cursos) ? snap.data().cursos : [];
+  return cursos.some((c) => !MANUAL_EXCLUIDOS.has(String(c).toLowerCase().trim()));
+}
+
+const MANUAL_SIN_ACCESO = 'El manual está disponible para estudiantes de la formación. Si creés que es un error, escribinos a info@sebabru.com.';
+
 exports.manualEpub = functions.https.onRequest(async (req, res) => {
   setCors(req, res, 'GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -7275,14 +7287,8 @@ exports.manualEpub = functions.https.onRequest(async (req, res) => {
   if (!userEmail) return res.status(403).json({ error: 'Tu cuenta no tiene un mail asociado.' });
 
   try {
-    let habilitado = decodedToken.admin === true;
-    if (!habilitado) {
-      const snap = await _db.collection('usuarios').doc(userEmail).get();
-      const cursos = snap.exists && Array.isArray(snap.data().cursos) ? snap.data().cursos : [];
-      habilitado = cursos.some((c) => !MANUAL_EXCLUIDOS.has(String(c).toLowerCase().trim()));
-    }
-    if (!habilitado) {
-      return res.status(403).json({ error: 'El manual está disponible para estudiantes de la formación. Si creés que es un error, escribinos a info@sebabru.com.' });
+    if (!(await puedeVerManual(decodedToken, userEmail))) {
+      return res.status(403).json({ error: MANUAL_SIN_ACCESO });
     }
 
     if (!manualEnMemoria) {
@@ -7302,6 +7308,79 @@ exports.manualEpub = functions.https.onRequest(async (req, res) => {
   } catch (error) {
     functions.logger.error('Error en manualEpub:', error.message);
     return res.status(500).json({ error: 'No pudimos abrir el manual. Probá de nuevo en unos minutos.' });
+  }
+});
+
+// -------------------------------------------------------
+// exports.manualPdf: entrega el manual en PDF, para imprimir.
+//
+// Es la MISMA puerta que manualEpub (puedeVerManual) y otro archivo: A4 con dos
+// paginas por hoja, pensado para imprimir a doble carilla. No contradice la
+// decision del 19/11/2026 de que el manual se lee en linea y no se baja: lo que
+// se baja es la version para imprimir, no el manual de la pantalla. El EPUB
+// sigue sin descargarse.
+//
+// El PDF se arma en C:\dev\manual (manual-primer-anio-A4-2en1.pdf) y hay que
+// copiarlo a functions/manual/ y redeployar esta function cada vez que cambia.
+// Vive en functions/ y no en public/ por lo mismo que el EPUB: desde el hosting
+// quedaria en una URL publica y cacheada por el CDN.
+//
+// OJO CON EL TAMANIO: una function v1 no puede contestar mas de 10 MB. El A4
+// son 6,5 y entra, pero el margen es chico. Si el manual crece y el PDF pasa de
+// ~9 MB, esto deja de funcionar y hay que ir a Cloud Storage con URL firmada.
+// -------------------------------------------------------
+const MANUAL_PDF = require('path').join(__dirname, 'manual', 'manual-primer-anio-A4-2en1.pdf');
+let manualPdfEnMemoria = null;
+
+exports.manualPdf = functions.https.onRequest(async (req, res) => {
+  setCors(req, res, 'GET, OPTIONS');
+  if (req.method === 'OPTIONS') return res.status(204).send('');
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
+
+  ensureInit();
+
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Iniciá sesión en la escuela para bajar el manual.' });
+  }
+
+  let decodedToken;
+  try {
+    decodedToken = await admin.auth().verifyIdToken(authHeader.replace('Bearer ', ''));
+  } catch (e) {
+    return res.status(401).json({ error: 'Tu sesión venció. Volvé a iniciarla.' });
+  }
+
+  // Tope mas bajo que el del EPUB (30): son 6,5 MB por pedido, no 0,5.
+  if (!(await checkRateLimit('manualPdf', req, 10))) {
+    return res.status(429).json({ error: 'Demasiados pedidos desde esta conexión. Probá de nuevo en unos minutos.' });
+  }
+
+  const userEmail = (decodedToken.email || '').toLowerCase().trim();
+  if (!userEmail) return res.status(403).json({ error: 'Tu cuenta no tiene un mail asociado.' });
+
+  try {
+    if (!(await puedeVerManual(decodedToken, userEmail))) {
+      return res.status(403).json({ error: MANUAL_SIN_ACCESO });
+    }
+
+    if (!manualPdfEnMemoria) {
+      try {
+        manualPdfEnMemoria = await require('fs').promises.readFile(MANUAL_PDF);
+      } catch (e) {
+        functions.logger.error('Falta el PDF del manual en el deploy', { ruta: MANUAL_PDF });
+        return res.status(500).json({ error: 'No pudimos preparar el manual para imprimir. Escribinos a info@sebabru.com.' });
+      }
+    }
+
+    functions.logger.info('Manual PDF entregado', { userEmail });
+    res.set('Content-Type', 'application/pdf');
+    res.set('Content-Disposition', 'attachment; filename="manual-primer-anio-seba-bru-A4.pdf"');
+    res.set('Cache-Control', 'private, no-store');
+    return res.status(200).send(manualPdfEnMemoria);
+  } catch (error) {
+    functions.logger.error('Error en manualPdf:', error.message);
+    return res.status(500).json({ error: 'No pudimos preparar el manual para imprimir. Probá de nuevo en unos minutos.' });
   }
 });
 

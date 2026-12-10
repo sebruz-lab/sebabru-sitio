@@ -1193,6 +1193,44 @@ volver a romper:
   en el mismo commit**, y la forma de verificar es abrir el sitio en un
   navegador y mirar la consola, no leer el `firebase.json`.
 
+## El Manual de Primer Año
+
+- **Dos archivos por la misma puerta.** `/escuela/manual/` entrega el EPUB que
+  alimenta al lector (`manualEpub`) y, desde el 10/12/2026, el PDF A4 con dos
+  páginas por hoja para imprimir (`manualPdf`). Los dos viven en
+  `functions/manual/` y **no** en `public/`: desde Hosting quedarían en una URL
+  pública y cacheada por el CDN, pasable de mano en mano.
+- **El permiso está en `puedeVerManual()`, una sola vez.** Hasta esa fecha
+  estaba escrito adentro de `manualEpub`; con dos puertas al mismo contenido,
+  dos copias del permiso son dos lugares donde se desincroniza. La regla no
+  cambió: sesión más al menos un curso que no esté en `MANUAL_EXCLUIDOS`
+  (`cosito`, `leads`, `tarot`, `luna`, `lunas26`, `identidad`), o el claim de
+  admin. Es por **exclusión** a propósito: un curso nuevo habilita el manual
+  solo. Lxs leads no pasan porque tienen `cursos: []`.
+- **Bajar el PDF no contradice la decisión del 19/11/2026.** Esa decisión fue
+  que el manual se lee en línea y no se baja, y sigue en pie para el EPUB (no
+  hay botón). Lo que se baja es la **versión para imprimir**, que es otro
+  archivo y otro uso.
+- **El PDF se arma afuera**, en `C:\dev\manual` (`manual-primer-anio-A4-2en1.pdf`,
+  igual que el EPUB con `armar_epub.py --sitio`). Cada vez que cambia hay que
+  **copiarlo a `functions/manual/` y redeployar `manualPdf`**: no lo levanta
+  ningún barrido. Al copiarlo, comparar el hash con el origen — son 6,5 MB
+  escritos dentro de Google Drive, y un PDF truncado se deploya sin un solo
+  error y falla al abrirse. Hay un A5 armado en la misma carpeta que **no se
+  publica** (decisión del 10/12/2026).
+- **El techo de respuesta de una function v1 son 10 MB.** El A4 son 6,5 y entra,
+  pero el margen es chico: si el manual crece y el PDF pasa de ~9 MB, hay que ir
+  a Cloud Storage con URL firmada. Por lo mismo el tope del rate limit de
+  `manualPdf` es 10 y no 30 como el del EPUB.
+- **El paquete de deploy de functions pesa 6,5 MB más por este PDF** (de ~2,2 a
+  7,45 MB medidos), y es para **cualquier** function que se deploye, porque el
+  zip es del codebase entero. Es el precio de no usar Cloud Storage; el
+  `--only functions:<nombre>` lo acota a un zip por deploy.
+- **La puerta protege la descarga, no el archivo.** Una vez bajado es un PDF
+  común y quien lo tenga puede reenviarlo. Que cada copia lleve el mail de quien
+  la bajó se puede hacer (regenerar por persona con `pdf-lib`), pero no está
+  hecho y es bastante más caro.
+
 ## Avisos e indicaciones (la ⓘ)
 
 - **El lector del manual y el del ebook son DOS COPIAS del mismo lector**, sin
