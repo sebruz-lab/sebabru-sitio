@@ -257,15 +257,38 @@
             font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;
             color: var(--muted); margin-bottom: 8px;
         }
-        .pad-renglones { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+        /* La tabla de renglones y el formulario de pago viven en un <td
+           colspan> que es tan ancho como la planilla entera, no como la
+           pantalla. Por eso los dos van a su ancho propio (fit-content) y
+           pegados al borde izquierdo visible con sticky: si no, abrir el
+           detalle estando scrolleado a la derecha los dibuja fuera de la
+           vista. */
+        .pad-renglones {
+            width: fit-content; min-width: 420px; max-width: 100%;
+            position: sticky; left: 0;
+            border-collapse: collapse; font-size: 0.78rem;
+        }
         .pad-renglones td { padding: 5px 7px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-        .pad-form-pago { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+        .pad-form-pago {
+            display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px;
+            width: fit-content; max-width: 100%; position: sticky; left: 0;
+        }
         .pad-form-pago input, .pad-form-pago select {
             background: rgba(255,255,255,0.05); border: 1px solid var(--border);
             color: var(--text); font: inherit; font-size: 0.8rem;
             padding: 6px 8px; border-radius: 6px;
         }
+        /* La regla global de mas arriba le pone flex: 1 y min-width: 180px a
+           todo select y a todo input de texto: adentro de este flex eso los
+           estiraba hasta empujar el boton "Anotar pago" fuera de la pantalla.
+           Cada campo lleva su ancho, por atributo y nunca por posicion. */
+        .pad-form-pago input, .pad-form-pago select { flex: 0 0 auto; min-width: 0; }
         .pad-form-pago input[type="number"] { width: 110px; }
+        .pad-form-pago input[type="date"] { width: 150px; }
+        .pad-form-pago select[data-pad-pago="medio"] { width: 160px; }
+        .pad-form-pago select[data-pad-pago="cuota"] { width: 120px; }
+        /* La nota es texto libre: es el unico que sigue siendo elastico, con tope. */
+        .pad-form-pago input[type="text"] { flex: 1 1 180px; max-width: 260px; }
 
         /* El panel usa todo el ancho, pero el texto largo no: una linea de
            prosa cruzando 2500px no se lee. Las tablas quedan afuera a
