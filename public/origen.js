@@ -143,3 +143,44 @@
         } catch (err) { /* si algo falla, copiar tiene que seguir andando */ }
     });
 })();
+
+// CLICS MARCADOS CON data-ga, EN TODAS LAS PAGINAS
+//
+// medicion.js ya hacia esto, pero solo lo cargan 204 de las 275 paginas con
+// Analytics: las de venta y las generadas de /carta-natal/. Afuera quedaban
+// justo los clics que cierran un circuito -- escribirle a Clari, sumarse a la
+// comunidad de WhatsApp --, que viven en la home, en /formaciones/, en
+// /libros/ y en las paginas de lunacion. Poner el atributo ahi no alcanzaba:
+// no habia nadie escuchando.
+//
+// Esta version es la basica a proposito: nombre del evento y cuatro
+// parametros de texto. Lo que lee precios, sigue descuentos y anota la compra
+// pendiente sigue viviendo en medicion.js, que es donde hace falta.
+//
+// LAS DOS NO PUEDEN CORRER JUNTAS: en una pagina que carga los dos archivos,
+// cada clic se mediria dos veces. medicion.js prende window.sbMedicionCompleta
+// al cargar y este bloque se corre a un lado. El orden no importa, porque la
+// bandera se mira al momento del clic y no al registrar el listener.
+(function () {
+    document.addEventListener('click', function (e) {
+        try {
+            if (window.sbMedicionCompleta) return;
+            // La vista previa del panel no se mide, por la misma razon que
+            // agenda.js: serian los clics de Seba contados como si fueran de
+            // alguien. Es el unico lugar del sitio donde una pantalla publica
+            // se abre tambien desde adentro.
+            if (window.location.search.indexOf('p=previsualizacion') !== -1) return;
+            var el = e.target.closest ? e.target.closest('[data-ga]') : null;
+            if (!el || el.type === 'checkbox') return;
+            if (typeof window.gtag !== 'function') return;
+
+            var d = el.dataset;
+            var p = {};
+            if (d.gaProducto) p.producto = d.gaProducto;
+            if (d.gaDestino) p.destino = d.gaDestino;
+            if (d.gaSeccion) p.seccion = d.gaSeccion;
+            if (d.gaMetodo) p.metodo = d.gaMetodo;
+            window.gtag('event', d.ga, p);
+        } catch (err) { /* medir nunca puede romper un clic */ }
+    }, true);
+})();

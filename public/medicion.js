@@ -25,6 +25,13 @@
 (function () {
     'use strict';
 
+    // Le avisa a origen.js que en esta pagina los clics los mide este
+    // archivo, que sabe de precios y de compras pendientes. Sin esto, los
+    // dos listeners correrian y cada clic se mediria dos veces. Va arriba de
+    // todo: si algo de mas abajo fallara, la bandera ya esta puesta y lo peor
+    // que pasa es que un clic no se mida, no que se mida doble.
+    window.sbMedicionCompleta = true;
+
     function enviar(nombre, params) {
         if (typeof window.gtag === 'function') window.gtag('event', nombre, params);
     }

@@ -1,7 +1,9 @@
 # Qué mide el sitio
 
 Para: Seba, para decidir cuáles marcar como **eventos clave** en GA4.
-Relevado el 05/12/2026.
+Relevado el 05/12/2026. **Probado circuito por circuito el 16/12/2026**: ver
+"Cómo se comprueba" al final. Hasta esa fecha esta tabla salía de leer el
+código, no de verlo andar.
 
 El ID de medición es **`G-GDLRMR5D57`**, y es el único del sitio: no hay
 contenedor de Tag Manager. El snippet está **copiado en 270 archivos HTML**,
@@ -139,6 +141,8 @@ páginas generadas de `/carta-natal/` y `/signos/`.
 | evento | veces en el sitio | qué es |
 |---|---|---|
 | `clic_calculadora` | 366 | botón a la calculadora desde una página de SEO |
+| `comunidad_whatsapp` | 10 | botón de sumarse a la comunidad de WhatsApp |
+| `contacto_whatsapp` | 4 | escribirle a Clari, o comprar el libro desde Argentina |
 | `clic_curso` | 180 | botón a un curso desde una página de SEO |
 | `click_amazon` | 15 | link a Amazon desde una página de libro |
 | `seccion_visible` | 8 | una sección del recorrido quedó a la vista |
@@ -155,6 +159,27 @@ páginas de SEO traen gente **hacia adentro** o si se leen y se van. Con 159
 clics en tres meses desde el buscador, es el dato que conviene mirar antes de
 escribir más páginas.
 
+**Los clics marcados los mide `origen.js` desde el 16/12/2026, no sólo
+`medicion.js`.** Y es el cambio que hizo falta para que los dos de arriba
+existan: `medicion.js` lo cargan 204 de las 275 páginas —las de venta y las
+generadas—, así que afuera quedaban justo los clics que cierran un circuito.
+Sumarse a la comunidad vive en la home, en `/suscribirse/`, en `/signos/` y en
+las ocho páginas de lunación; escribirle a Clari, en la home y en el
+agendador. En ninguna había nadie escuchando: poner el atributo no alcanzaba.
+
+El listener de `origen.js` es **el básico**: nombre del evento y cuatro
+parámetros de texto. Lo que lee precios, sigue descuentos y anota la compra
+pendiente sigue en `medicion.js`. **Los dos no pueden correr juntos**, porque
+en una página con los dos archivos cada clic se mediría dos veces:
+`medicion.js` prende `window.sbMedicionCompleta` al cargar y el de `origen.js`
+se corre a un lado. La bandera se mira al momento del clic, así que el orden
+de carga no importa.
+
+**El ícono de WhatsApp del pie no se mide, a propósito.** Está en unas sesenta
+páginas y no es la intención de nada: marcarlo ahogaría los cuatro clics que
+sí dicen algo. La diferencia es que los marcados tienen texto propio y piden
+algo concreto.
+
 ---
 
 ## De dónde vino cada persona
@@ -170,6 +195,18 @@ sobrevive a un cambio de herramienta:
   formaciones, opcional, en la columna "Cómo llegó" de la planilla y del
   padrón. Es lo que la utm no puede decir: por qué link entró no es lo mismo
   que qué la decidió.
+
+**`/cartas/` también la guarda, desde el 16/12/2026.** La calculadora es otro
+repo (`C:\dev\tucarta`) y era el único lugar del dominio donde una utm se
+perdía: GA4 la veía, nosotros no, así que de quien aterrizaba ahí y después se
+suscribía no quedaba de dónde vino. Carga `/origen.js` del sitio, que es el
+mismo `localStorage` por ser el mismo origen. **Se publica con un tag de la
+calculadora, no con el deploy del sitio.**
+
+**Lo único que sigue sin utm propia es el turno.** `reservarTurno` no manda
+`origen`, y está bien: un pedido `directo` llega por un enlace que manda Seba
+a mano, y uno que viene del formulario ya la tiene anotada en la planilla de
+consultas.
 
 ---
 
@@ -205,3 +242,83 @@ Dos reglas que no son de estilo:
   fue la bio, una historia o ManyChat. WhatsApp ni siquiera manda el referido:
   cae en `(direct)`, que es donde hoy está la mayoría de las conversiones sin
   explicar.
+
+---
+
+## La convención, canal por canal
+
+La tabla de arriba cubre Instagram, WhatsApp y el mailing. Lo que faltaba
+escribir es el resto, que es donde había nombres distintos para lo mismo:
+
+| dónde está el enlace | utm_source | utm_medium | quién lo escribe |
+|---|---|---|---|
+| descripción de un video de YouTube | `youtube` | `descripcion` | a mano |
+| comentario fijado de un video | `youtube` | `comentario` | a mano |
+| descripción del podcast en Spotify | `spotify` | `descripcion` | a mano |
+| campaña de Brevo | `mail` | `newsletter` | `brevo-campania.js` |
+| mail transaccional | `mail` | el motivo del mail | `mails.js`, al mandarlo |
+| vuelta del doble opt-in | `mail` | `confirmacion` | `index.js` |
+
+**Los mails transaccionales llevan utm desde el 16/12/2026.** Antes salían con
+los enlaces pelados, así que un clic desde una confirmación de compra o de
+inscripción caía en `(direct)`: la mayoría de los clientes de correo no manda
+referido, así que GA4 no tiene de dónde sacar que vino de un mail.
+
+Tres decisiones de ese arreglo que no se deducen del código:
+
+- **Va en `mails.js`, al mandar, y no en cada armador de mail.** Es el único
+  lugar por donde pasan los siete transaccionales, y así la única function que
+  hay que redeployar es `enviarMailEncolado`, en vez de las ocho que encolan.
+  Además el documento de `mails_salientes` guarda el mail tal como lo armó
+  quien lo pidió: cambiar la convención no reescribe la cola.
+- **El `utm_medium` sale del `motivo`**, que ya dice qué es el mail
+  (`compra`, `inscripcion`, `turno`, `titulo`). Un motivo nuevo cae en
+  `transaccional`, que es honesto y no obliga a mantener una tabla.
+- **La baja y la política de privacidad no llevan utm** (`SIN_UTM`). No son
+  una visita que queramos atribuir, y en GA4 una utm abre una sesión nueva:
+  las bajas se contarían como tráfico del mailing e inflarían el canal.
+  Tampoco la llevan las hojas que imprime el servidor, que ni siquiera llaman
+  a `gtag('config')`.
+
+Lo que queda **fuera del repo** y hay que pasar a mano: la bio de Instagram,
+las descripciones de YouTube y la de Spotify.
+
+---
+
+## Cómo se comprueba
+
+El banco de pruebas vive en `C:\dev\scratch\medicion-prueba` (Puppeteer sobre
+el Chrome instalado). Sirve `public/` en local, reemplaza `window.dataLayer`
+por un colector, contesta las llamadas a `cloudfunctions.net` con respuestas
+enlatadas y recorre cada circuito. **No manda un solo hit a GA4 ni toca
+producción**: no hay compras de prueba, ni altas, ni turnos.
+
+    node servidor.js "G:/Mi unidad/Seba Bru/SITIO/public" 8787 "C:/dev/tucarta/dist"
+    node probar.js
+
+Cuatro cosas que conviene saber antes de tocarlo:
+
+- **El enganche es `window.dataLayer`, no `window.gtag`.** Cada página define
+  `function gtag(){dataLayer.push(arguments)}` **después** de la inyección, así
+  que pisar `gtag` no sirve. Lo que sobrevive es el arreglo, porque las páginas
+  hacen `window.dataLayer = window.dataLayer || []`.
+- **Hay que servir `/cartas/` desde el build de la calculadora.**
+  `inscripcion.js` importa `/cartas/buscador-lugares.js`, que no vive en
+  `public/`. Sin eso da 404, el módulo no carga y **el formulario de
+  inscripción no aparece**: la primera corrida dio cuatro circuitos en rojo
+  por esto y no por un problema del sitio.
+- **Cada circuito va en su propio contexto del navegador.** Comparten
+  `localStorage` si no, y eso ya mintió una vez: después de suscribirse,
+  `/ebook/` muestra el atajo al libro en lugar del formulario, porque le quedó
+  la marca de suscripto.
+- **El lugar de nacimiento hay que elegirlo de la lista**, no alcanza con
+  escribirlo: si no, el formulario corta con `inscripcion_error` motivo
+  `lugar`. Es el único campo que se maneja así.
+
+Lo que la corrida del 16/12/2026 dejó comprobado, además de los 20 circuitos en
+verde: la inscripción manda `origen` y `comoLlegaste`; la suscripción manda
+`origen` y `utm`; el `purchase` de los tres checkouts viaja con `value` y
+`currency`; un segundo aterrizaje con otra utm **no pisa** a la primera; y el
+formulario de consultas, que va en un `<iframe>`, levanta igual la utm que
+guardó la página madre, con la landing correcta (`/consultas/`). Esa última era
+la duda abierta del relevamiento.
