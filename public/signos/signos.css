@@ -1031,3 +1031,63 @@
 @media (max-width: 600px) {
     .casas-signos { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
 }
+
+/* =========================================
+   CAPRICORNIO THEME
+   ========================================= */
+:root {
+    --capricornio-primary: #249b95;
+    --capricornio-bg-light: rgba(36, 155, 149, 0.12);
+}
+
+.signo-header.capricornio-theme {
+    background: transparent;
+    box-shadow: none;
+    border-bottom: none;
+}
+
+.capricornio-titulo {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    font-size: 1.05rem;
+    color: var(--capricornio-primary);
+    margin-top: 28px;
+    margin-bottom: 10px;
+}
+.capricornio-titulo:first-child { margin-top: 0; }
+
+.desplegable-item.capricornio-theme:hover summary .icon-initial svg,
+.desplegable-item.capricornio-theme[open] summary .icon-initial svg {
+    fill: var(--capricornio-primary);
+    transform: scale(1.1);
+    filter: drop-shadow(0 0 5px rgba(36, 155, 149, 0.5));
+}
+.desplegable-item.capricornio-theme:hover summary h3,
+.desplegable-item.capricornio-theme[open] summary h3 {
+    color: var(--capricornio-primary);
+    text-shadow: 0 0 10px rgba(36, 155, 149, 0.3);
+}
+.desplegable-item.capricornio-theme:hover summary .caret,
+.desplegable-item.capricornio-theme[open] summary .caret {
+    color: var(--capricornio-primary);
+}
+.desplegable-item.capricornio-theme[open] {
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6),
+                0 0 20px rgba(36, 155, 149, 0.15);
+    border-color: rgba(36, 155, 149, 0.3);
+}
+
+.visualizacion.capricornio {
+    background-color: var(--capricornio-bg-light);
+    border-left: 4px solid var(--capricornio-primary);
+    padding: 15px 20px;
+    margin: 20px 0;
+    border-radius: 0 8px 8px 0;
+    font-style: italic;
+}
+.visualizacion.capricornio p { margin: 0; color: var(--text-light); }
+
+.separa-seccion.capricornio-theme i {
+    color: var(--capricornio-primary);
+    text-shadow: 0 0 15px rgba(36, 155, 149, 0.4);
+}

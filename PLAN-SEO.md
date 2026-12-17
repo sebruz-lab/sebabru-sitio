@@ -790,7 +790,7 @@ alguna vez la trae, hay que volver atras.
 
 | Que | Quien |
 |---|---|
-| Los **36 textos de casa** (capricornio, acuario, piscis): es lo unico que falta para encender `INCLUIR_CASAS` y sumar las 12 casas a los desplegables | Seba |
+| Los **24 textos de casa** que quedan (acuario y piscis). Los 12 de capricornio entraron el 17/12/2026, y con ellos se encendio `INCLUIR_CASAS`: las casas 2 a 12 ya estan en los desplegables de la calculadora, y una cuspide en acuario o piscis muestra PROXIMAMENTE hasta que esten esos 24 | Seba |
 
 La bajada del desplegable es **"Aprende mas sobre tu carta"**, de Seba.
 
@@ -822,7 +822,7 @@ Se midieron los 264 JSON de `public/textos/signos/`. **Cero vacios.**
 | Venus | 12/12 | 132 - 221 - 395 |
 | Sol, Luna, Ascendente | 12/12 cada uno | 143 - 345 - 617 |
 | Los otros 9 puntos | 12/12 cada uno | 166 - 290 - 525 |
-| **Las 12 casas** | **9/12** | 59 - 148 - 387 |
+| **Las 12 casas** | **10/12** (capricornio entro el 17/12/2026) | 59 - 148 - 387 |
 
 Dos cosas que esto cierra:
 
@@ -833,15 +833,20 @@ Dos cosas que esto cierra:
   `public/textos/`. Lo que les falta a las 3 paginas de `/signos/` no son esos
   cortos: es su casa.
 
-**Falta exactamente 36**: las 12 casas en capricornio, acuario y piscis.
+**Faltan 24**: las 12 casas en acuario y en piscis. Las de capricornio se
+cargaron el 17/12/2026, con el dictado de Seba; la casa 1 de ese signo es el
+texto largo del Ascendente, por decision suya.
 
 ### Que destraban esos 36
 
-1. **`INCLUIR_CASAS`** en la calculadora, que suma las 12 casas a los
-   desplegables (seccion 14).
-2. **Las 3 paginas de `/signos/` que faltan.** Cada signo lleva adentro su
+1. **`INCLUIR_CASAS`** en la calculadora, que suma las casas a los
+   desplegables (seccion 14). **Hecho el 17/12/2026**: entran las casas 2 a
+   12, porque la cuspide de la 1 es el Ascendente y ese ya tiene su propio
+   desplegable con el texto largo.
+2. **Las paginas de `/signos/` que faltan.** Cada signo lleva adentro su
    casa: capricornio -> 10, acuario -> 11, piscis -> 12 (`CASA_DE_SIGNO`,
-   `paginas-textos.js:77`). Tres de los 36 son justo esos.
+   `paginas-textos.js:77`). La de capricornio se publico el 17/12/2026 y
+   quedan acuario y piscis.
 
 Y un detalle que confunde al mirar el arbol de `/carta-natal/casas/`: las
 paginas de casas **no** son una por casa-y-signo. Son **una por casa con los
