@@ -1,0 +1,67 @@
+# Memory Index
+
+- [Design visual preferences](user_design_preferences.md) — Estética editorial, blanco/negro, tipografía geométrica fina, composición asimétrica con mucho aire
+- [Deploy del sitio](project_deploy.md) — Firebase Hosting (sebabru-e5563), comandos de deploy y cache busting para CSS/JS
+- [Curso por defecto nuevos usuarios](project_revo_default.md) — Se crean con `cursos: []`, sin acceso a nada; el acceso se da a mano
+- [OG tags en páginas nuevas](feedback_og_tags.md) — Siempre agregar 6 meta OG al head de toda página nueva para preview en WhatsApp
+- [Comillas curvas rompen CSS](feedback_curly_quotes.md) — El Edit tool puede introducir comillas tipográficas (U+201D) en atributos HTML, rompiendo todos los CSS classes
+- [Embed de Instagram en la home](feedback_instagram_embed.md) — Formato del embed; desde 2026-08-24 se actualiza solo (ver project_instagram_sync)
+- [Workflow actualizaciones lunares](feedback_workflow_lunar.md) — Hacer todo autónomamente sin preguntar; desde el 19/11/2026 cada lunación estrena carpeta (/lunanueva/escorpio26/) y la madre lleva una tarjeta más en la grilla
+- [Links de suscripción](project_links_suscripcion.md) — WhatsApp community y Substack para botones de suscripción en el sitio
+- [Repo de GitHub del sitio](reference_github_repo.md) — sebruz-lab/sebabru-sitio, privado, rama main
+- [Sync automático de Instagram](project_instagram_sync.md) — GitHub Action diaria que renueva el token y rearma la grilla de seis posteos; el GH_PAT necesita Secrets: write Y Contents: write
+- [Rediseño de /escuela/abierta](project_abierta_redesign.md) — LIVE desde 2026-09-11: recorrido espacial, login diferido, regalo, clase gratis + checkout en aulas; ya no es sandbox
+- [Videos y textos en Firestore](feedback_videos_curso_manual.md) — Desde 2026-11-01 Claude los escribe con C:\dev\herramientas-sebabru (videos.js, textos.js) y la llave de herramientas-claude
+- [Home rediseñada en vivo](project_home_recorrido_live.md) — Recorrido espacial LIVE desde 2026-09-18, sin commit; caché JS 30 días: versionar imports
+- [Texto de contenido](feedback_no_tocar_texto.md) — Respetar redacción y acentos, pero corregir errores de ortografía (pedido 2026-11-01)
+- [Herramientas de subida a Bunny](reference_bunny_upload_tools.md) — Scripts locales (TUS, Drive, OAuth anti-cuota) y flujo semanal para agregar una clase nueva a un aula
+- [Deploy requiere commit](feedback_deploy_requiere_commit.md) — Un firebase deploy manual sin commit se revierte en el proximo push del repo
+- [Deploy a mano borra /cartas](feedback_deploy_manual_borra_cartas.md) — Un firebase deploy manual publica el sitio sin la calculadora; deployar siempre con push a main
+- [Verificar el deploy de verdad](feedback_verificar_deploy_de_verdad.md) — Un 200 no prueba nada: buscar contenido nuevo. Sin comillas en los hooks predeploy
+- [Slugs de las aulas](reference_slugs_aulas.md) — Que slug es cada aula; los pares de nombre parecido entre cursada regular y abierta (lunanegra/lilith, pluton/pluton26, lunas26/luna)
+- [Linea de base de SEO](project_seo_linea_base.md) — Search Console nov 2026 (todo de marca) y dic 2026 (impresiones x10 por /carta-natal/, clics planos)
+- [Paginas de /carta-natal/](project_paginas_textos.md) — Las 196 son generadas desde Firestore (dos colecciones) con paginas-textos.js: no editarlas a mano. La madre, en estaciones desde el 19/11/2026
+- [Calculadora de cartas](project_tucarta.md) — sebabru.com/cartas, repo público en C:/dev/tucarta; v1.27.1 en vivo con el instructivo y sus clips, y como se publica (tag, no push)
+- [Notas de la calculadora](reference_notas_tucarta.md) — Viven en C:/dev/tucarta-notas, fuera del repo porque es publico; leerlas antes de tocar los husos
+- [Ebook Tu identidad en el cielo](project_ebook_identidad.md) — El libro y los 36 textos de la calculadora salen de un solo .txt que exporta Seba
+- [Formulario de consultas](project_consultas_form.md) — /consultas usa su propia planilla (SHEETS_SPREADSHEET_CONSULTAS en .env, fuera de git); PayPal en producción desde 2026-11-04
+- [Buscador de lugares](project_buscador_lugares.md) — Por qué no se agranda el índice y el plan de respaldo en línea con GeoNames
+- [Facturador de AFIP](project_facturador_afip.md) — Herramienta local en C:\dev\facturador-afip; emite Factura C en produccion desde 2026-11-07, punto de venta 3
+- [Rutina de facturación](feedback_facturacion_rutina.md) — Reglas fijas para la tanda de facturas que Seba pasa cada pocos días: qué código según el monto, fecha de hoy, tope de un millón
+- [Husos de Argentina en 1991](project_husos_argentina.md) — Tres errores nuestros en Catamarca que no se corrigen porque la zona carga Chubut; la salida es partir ComodRivadavia, y `Catamarca2` es dummy, no el atlas
+- [Mail a una lista publica](feedback_lista_publica_mail_nuevo.md) — Se compone de cero, nunca respondiendo a uno privado: el arrastre de comillas publico un mail de Alois en el archivo de IANA
+- [Mailing con Brevo](project_mailing_brevo.md) — En vivo desde 2026-11-12: ids de listas, dos trampas que costaron tiempo, y qué falta
+- [Títulos de egreso](project_titulos_egreso.md) — LO VIGENTE: en uso desde 2026-11-14, 3 emitidos; número 4-1122-26XX, aulas escucha/linaje26, y `abierta: false` lo cierra
+- [Certificados de egreso](project_certificados_egreso.md) — El flujo viejo, hecho a mano; sigue sirviendo los 4 PDF antiguos. Llevan DNI: ya no se publican, salen por function con sesión; el padrón se llena cuando se generen los PDF nuevos
+- [Trabajo pesado en C:/dev](feedback_trabajo_pesado_c_dev.md) — Los npm install y los temporales grandes van en C:/dev/scratch: Drive corrompe las escrituras dentro del proyecto
+- [Timeout al deployar functions](feedback_deploy_functions_timeout.md) — "Timeout after 10000" es Google Drive, no el código: usar FUNCTIONS_DISCOVERY_TIMEOUT=120
+- [Velocidad de los formularios](project_formularios_velocidad.md) — Por qué todo va por colas de Firestore, los números medidos (0,44 s son red; 4,0 s en frío) y qué costaría pagar minInstances
+- [Agendador de consultas](project_agendador.md) — En vivo desde 2026-11-13: /consultas/agenda, vista previa en el panel, delegación de dominio con Workspace y las dos trampas del deploy
+- [Autenticación de mail (DMARC)](project_dmarc.md) — DNS en Hostinger; Brevo manda por em.sebabru.com; línea de base 13/11/2026 y el paso pendiente a p=reject
+- [Estilo de los mails](feedback_mails_estilo.md) — Voz en primera persona del singular, firma, pie, texto plano y formato de asunto para todo mail nuevo
+- [Whisper para clases](reference_whisper_clases.md) — C:\dev\whisper-clases transcribe video/audio en ~8 min por hora; nunca usar hotwords (se comió 34 s)
+- [Menú de la escuela](project_menu_escuela.md) — Las tres lineas de /escuela/ y de las aulas: Mi cuenta, Mis cursos y donde se agrega un aula nueva
+- [Página de egresadxs](project_egresadxs.md) — /escuela/egresadxs/: grilla de botones al azar, emergente con el perfil; los contactos se cargan a mano en perfiles.js
+- [Textos del podcast Kit](feedback_kit_podcast.md) — Pie YouTube, WhatsApp y mailing Brevo desde el video; correcciones de Seba del Kit 69
+- [Nunca rellenar con texto propio](feedback_nunca_rellenar_texto.md) — NUNCA inventar ni rellenar texto de contenido; solo escribir texto si Seba lo pide
+- [Mejorar el glosario siempre](feedback_mejorar_glosario.md) — Cada transcripción o corrección suma a correcciones.txt / glosario.txt de Whisper; cuál va dónde y el tope de tokens
+- [Textos web desde las clases](project_textos_web_desde_clases.md) — Por cada clase de un punto: texto completo + función del punto + el punto en los 12 signos para /carta-natal/
+- [Routines agendadas](project_routines_agendadas.md) — Los recordatorios con fecha (DMARC 28/11, CrUX 16/12) corren solos en la nube; llegan por mail, no por push
+- [Centrar: las dos trampas](feedback_centrar_texto.md) — text-align-last (ya resuelta en todo el sitio) y un hijo en display:flex que ocupa todo el ancho
+- [Iconos del sitio](reference_iconos_subset.md) — Font Awesome ya no se carga: salen de public/iconos.css; agregar uno pide correr el generador, y iconos-exportar.js los deja en un SVG para Illustrator
+- [Skills de SEO evaluadas](reference_skills_seo_evaluadas.md) — De tres paquetes solo sirve `seo-audit`, y como documento, no instalado; ninguna mueve la aguja
+- [El Kit, una página por episodio](project_kit_paginas.md) — /kit/NN/ desde el borrador del mailing con kit-paginas.js; /kit/ pasó a ser la madre
+- [Manual de Primer Año](project_manual_primer_anio.md) — /escuela/manual/: sale de 32 .md en C:/dev/manual; cambiar un texto pide rebuild del EPUB y redeploy de la function, y las imágenes solo andan en HTML crudo
+- [Carril con confirmación del captcha](project_carril_confirmacion.md) — Estuvo roto del 21 al 25/11/2026 por el redirectionUrl y perdió 4 altas en silencio; ya anda y el ebook entró con plantilla propia
+- [Nunca perder un dato que alguien dejó](feedback_nunca_perder_datos.md) — Criterio para TODO formulario: custodiar el dato aunque se rechace, mail siempre, y tres canales para que un Firestore caído no se lleve el dato
+- [Proteccion de los textos propios](project_proteccion_textos.md) — Robots de IA (bloquea entrenamiento, deja pasar busqueda), atribucion al copiar en origen.js, y que textos no se ceden nunca
+- [Aranceles de las formaciones 2027](project_aranceles_2027.md) — 10 cuotas de $80.000 de marzo a diciembre, iguales para los 4 años; el descuento de quienes continúan no se publica
+- [Boletin de la semana con varios contenidos](project_boletin_semanal.md) — Cuando hay mas que el Kit: secciones con imagen y "Leer mas", el podcast al final, cuerpo en un .md aparte
+- [Telefonos de contacto](feedback_telefonos_contacto.md) — El de Clari (559877) e info@sebabru.com son los publicos; el de Seba solo para soporte tecnico y pagos fallidos
+- [Auditoría de frontend 2026-11](project_auditoria_frontend_2026_11.md) — LA VIGENTE: colas limpias, 30 páginas sin desborde, y el dato gordo: 1 de cada 3 que intenta suscribirse se va sin nada
+- [Hora en es-AR sin AM/PM](feedback_hora_es_ar.md) — toLocaleString('es-AR') en Node da reloj de 12 h sin marcador: las 15:50 se guardan como 03:50. Pasar hour12: false
+- [gcloud instalado](reference_gcloud_instalado.md) — Vive en C:\dev\gsdk; el instalador oficial falla por symlinks, falta `gcloud auth login`, y desbloquea los TTL pendientes
+- [Avisos con la i en circulo](project_avisos_i.md) — En vivo desde el 04/12/2026 en el lector del manual y del ebook; la calculadora queda para la segunda tanda
+- [Atribución y medición](project_atribucion_medicion.md) — utm first-touch de 30 días, "¿Cómo llegaste?" en las formaciones y el monto real en el purchase; el relevamiento en MEDICION.md
+- [Iconos de pantalla de inicio](project_iconos_marca.md) — Las dos marcas salen de iconos-marca.py; display:browser a proposito y el bloque va tambien en los generadores
+- [Git y Drive: integrar desde un clon](feedback_git_drive_clon.md) — Un merge sobre el arbol en Drive puede fallar a mitad y dejarlo desviado; pushear desde C:\dev\scratch

@@ -1,5 +1,41 @@
 # Instrucciones para Claude
 
+## LO ESENCIAL (leer siempre primero)
+
+Estas reglas valen para cualquier sesión, local o en la nube. El detalle de cada una está en `.claude/memoria/` (índice en `.claude/memoria/INDICE.md`): **antes de tocar un tema, buscá ahí la nota que lo cubre.**
+
+**Textos**
+- **Nunca rellenar con texto propio.** Ni párrafos, ni bajadas, ni títulos, ni descripciones, ni OG, ni texto provisorio. Si falta un texto, dejar el hueco y preguntarle a Seba qué va.
+- **El texto que pasa Seba va tal cual**: su redacción, voseo, mayúsculas y acentos. Solo se corrigen errores de ortografía, y se avisa cuáles.
+- Lenguaje inclusivo con x donde Seba lo usa. Se dice "mail", no "correo". Estilo de los mails: `.claude/memoria/feedback_mails_estilo.md`.
+
+**Publicar**
+- **El hosting se publica SOLO con push a `main`** (el workflow de GitHub). Nunca `firebase deploy --only hosting` a mano: publica el sitio sin la calculadora y `/cartas/` da 404.
+- Un deploy se verifica buscando en `sebabru.com` algo que solo exista en la versión nueva, no con un 200.
+- Functions y reglas de Firestore se publican a mano, desde la PC de Seba, porque necesitan `functions/.env` (no está en git). Ver la sección "Proyecto".
+
+**Cosas que se repiten**
+- **Lunaciones:** carpeta propia por lunación (`/lunanueva/sagitario26/`), imagen en `img/lunas/`, y en la madre: luna destacada nueva + tarjeta nueva arriba de la grilla. Se hace todo sin preguntar. Paso a paso: `.claude/memoria/feedback_workflow_lunar.md`.
+- **Páginas nuevas:** siempre los 6 meta OG (`.claude/memoria/feedback_og_tags.md`). Comillas rectas en el HTML (ver abajo).
+- **Kit (podcast):** `/kit/NN/` sale del borrador del mailing con `kit-paginas.js` (`.claude/memoria/project_kit_paginas.md`).
+- **Páginas de `/carta-natal/`:** se generan desde Firestore. No editarlas a mano.
+
+**Contacto que se publica**
+- Teléfono público: el de Clari (+5493544559877). Mail público: info@sebabru.com. El celular de Seba solo en soporte técnico y pagos fallidos (`.claude/memoria/feedback_telefonos_contacto.md`).
+
+**Diseño**
+- Estética editorial: blanco roto y negro, alto contraste, tipografía fina, mucho aire, asimetría controlada (`.claude/memoria/user_design_preferences.md`).
+
+**Lo que NO se puede hacer desde una sesión en la nube** (no hay acceso a la PC de Seba)
+- Publicar functions o reglas de Firestore (falta `functions/.env`).
+- Correr los scripts de `C:\dev\herramientas-sebabru` (videos, textos de Firestore, Brevo, generadores): necesitan claves locales. Avisarle a Seba y dejarlo anotado para cuando vuelva.
+- Imágenes que estén solo en Google Drive: pedírselas a Seba en el chat.
+- La calculadora (`/cartas/`) vive en otro repo, `sebruz-lab/tucarta`, y se publica con un tag (`.claude/memoria/project_tucarta.md`).
+
+**Cómo se trabaja desde la nube**
+- Una rama por cambio y un pull request. El PR genera una vista previa en Firebase; Seba la revisa y aprueba el merge, y el merge a `main` publica.
+
+
 ## REGLA CRÍTICA: Comillas en HTML
 
 **NUNCA usar comillas tipográficas** (`"` `"` U+201C/U+201D) en archivos HTML. Siempre usar comillas ASCII rectas (`"` 0x22).
@@ -83,7 +119,7 @@ ajusta al texto y aun asi no se centra, era la trampa 1.
 
 - **El trabajo pesado va en `C:\dev\scratch`, nunca adentro del proyecto.** `functions/` vive en Google Drive, y Drive corta las escrituras mientras sincroniza: un `npm install` ahí dejó 4152 archivos en cero, incluidos los `package.json` de `puppeteer-core` y `mercadopago`, y no avisa más que con un `TAR_ENTRY_ERROR` perdido en la salida. Instalar en `C:\dev\scratch` con una copia del `package.json`, verificar que los módulos carguen, y recién entonces traer el resultado con `robocopy /MIR`. Lo mismo para cualquier archivo temporal grande.
 - Sitio estático en Firebase Hosting (sebabru-e5563)
-- Deploy: `firebase deploy --only hosting` desde `g:\Mi unidad\Seba Bru\SITIO`
+- Deploy del hosting: **solo con push a `main`** (lo hace el workflow). Nunca `firebase deploy --only hosting` a mano: publica sin `/cartas/` (ver `.claude/memoria/feedback_deploy_manual_borra_cartas.md`).
 - Archivos en `public/`
 - Imágenes en `public/img/` — deben estar descargadas de Google Drive antes de deployar
 - **Las reglas de Firestore se deployan con `firebase deploy --only firestore:cursos`, no con `--only firestore:rules`.** La base no es la default (se llama `cursos`) y `firebase.json` la declara en un arreglo, así que `--only firestore:rules` **termina con "Deploy complete!" sin haber publicado nada**: no compila, no sube y no releasea. Falla en silencio, que es la peor forma de fallar. Con el nombre de la base la salida dice "rules file firestore.rules compiled successfully", "uploading rules" y "released rules": si no están esas tres líneas, no se deployó (comprobado el 24/11/2026).
