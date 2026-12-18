@@ -22,16 +22,16 @@ const OBTENER_MUESTRA_URL = 'https://us-central1-sebabru-e5563.cloudfunctions.ne
 const CREAR_PAGO_PAYPAL_URL = 'https://us-central1-sebabru-e5563.cloudfunctions.net/crearPagoPaypal';
 
 const PRECIOS = {
-  luna:      { ars: 60000, usd: 50, nombre: 'La Luna en la carta natal' },
+  luna:      { ars: 60000, usd: 40, nombre: 'La Luna en la carta natal' },
   // 'identidad' es la version grabada; el curso en vivo del mismo nombre va
   // aparte, con el slug 'tu-identidad-en-el-cielo' y su propia landing.
   identidad: { ars: 30000, usd: 20, nombre: 'Tu identidad en el cielo' },
-  tarot:     { ars: 80000, usd: 60, nombre: 'Tarot — Mazo Rider-Waite' },
-  signos:    { ars: 60000, usd: 50, nombre: 'Signos' },
-  casas:     { ars: 60000, usd: 50, nombre: 'Casas y ascendentes' },
-  pluton26:  { ars: 80000, usd: 70, nombre: 'Plutón y los Nodos Lunares' },
-  lilith:    { ars: 80000, usd: 50, nombre: 'Luna Negra · Lilith en la carta natal' },
-  linaje:    { ars: 60000, usd: 50, nombre: 'Linaje, clan y genealogía a través de las casas' },
+  tarot:     { ars: 80000, usd: 55, nombre: 'Tarot — Mazo Rider-Waite' },
+  signos:    { ars: 60000, usd: 40, nombre: 'Signos' },
+  casas:     { ars: 60000, usd: 40, nombre: 'Casas y ascendentes' },
+  pluton26:  { ars: 80000, usd: 55, nombre: 'Plutón y los Nodos Lunares' },
+  lilith:    { ars: 80000, usd: 55, nombre: 'Luna Negra · Lilith en la carta natal' },
+  linaje:    { ars: 60000, usd: 40, nombre: 'Linaje, clan y genealogía a través de las casas' },
 };
 
 const MODAL_HTML = `
