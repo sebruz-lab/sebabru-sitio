@@ -67,17 +67,17 @@ const CURSO_URLS = {
 };
 
 const PRECIOS = {
-  luna:      { ars: 60000, usd: 50 },
+  luna:      { ars: 60000, usd: 40 },
   // Version grabada. El curso en vivo del mismo nombre es
   // 'tu-identidad-en-el-cielo', mas abajo, y cuesta distinto.
   identidad: { ars: 30000, usd: 20 },
-  tarot:     { ars: 80000, usd: 60 },
-  signos:    { ars: 60000, usd: 50 },
-  casas:     { ars: 60000, usd: 50 },
-  pluton26:  { ars: 80000, usd: 70 },
-  lilith:    { ars: 80000, usd: 50 },
-  'tu-identidad-en-el-cielo': { ars: 40000 },
-  linaje:    { ars: 60000, usd: 50 },
+  tarot:     { ars: 80000, usd: 55 },
+  signos:    { ars: 60000, usd: 40 },
+  casas:     { ars: 60000, usd: 40 },
+  pluton26:  { ars: 80000, usd: 55 },
+  lilith:    { ars: 80000, usd: 55 },
+  'tu-identidad-en-el-cielo': { ars: 40000, usd: 30 },
+  linaje:    { ars: 60000, usd: 40 },
   // Una consulta astrologica. Por transferencia tiene un precio propio
   // (arsTransferencia) en vez del 10% de descuento que llevan los cursos.
   consulta:  { ars: 135000, arsTransferencia: 120000, usd: 90 },
