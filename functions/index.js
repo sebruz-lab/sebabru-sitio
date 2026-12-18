@@ -4110,13 +4110,16 @@ function asuntoDeAviso(piezas) {
 // uno. Ojo: aca NO va el enlace de acceso al encuentro (Zoom, Meet) --
 // todavia no hay turno, y ese enlace aparece en el mail de la reserva, que
 // es cuando sirve. Redaccion de Seba, en plural (pedido del 2026-11-15).
-function parrafosDeConsulta(nombre, conCarta, modalidad, urlAgenda, segundoParrafo) {
+function parrafosDeConsulta(nombre, conCarta, modalidad, urlAgenda, segundoParrafo, urlCarta) {
   const presencial = modalidad === 'Presencial';
   return [
     nombre ? `Hola, ${nombre}:` : 'Hola:',
     segundoParrafo,
     conCarta
       ? 'Te enviamos adjunta tu carta natal, calculada con la información que nos pasaste (fecha, hora y lugar de nacimiento). Por favor, revisá que esté todo bien; si notás algún error, respondé este mail y lo corregimos.'
+      : '',
+    urlCarta
+      ? `Podés verlo en mi calculadora de cartas online: <a href="${urlCarta}">sebabru.com/cartas</a>`
       : '',
     // Sin agenda (falta el secreto, fallo el alta del pedido) se vuelve a
     // decir lo de antes: nunca un enlace que no lleva a ningun lado.
@@ -4397,11 +4400,14 @@ function formacionDeAnio({ cursoId, nombre, grupo, hoja }) {
     // Seba antes de la primera inscripcion de verdad.
     confirmacion: {
       asunto: `Tu inscripción a ${grupo}`,
-      parrafos: (primerNombre, conCarta, modalidad) => [
+      parrafos: (primerNombre, conCarta, modalidad, urlAgenda, urlCarta) => [
         primerNombre ? `Hola, ${primerNombre}:` : 'Hola:',
         `¡Gracias por inscribirte a <em>${nombre}</em>! Ya tengo tus datos.`,
         conCarta
           ? 'Te mando adjunta tu carta natal, calculada con los datos que me pasaste (fecha, hora y lugar de nacimiento). Revisá que estén bien: si algo no coincide, respondé este mail y la corrijo.'
+          : '',
+        urlCarta
+          ? `Podés verlo en mi calculadora de cartas online: <a href="${urlCarta}">sebabru.com/cartas</a>`
           : '',
         modalidad === 'Presencial en Villa de las Rosas'
           ? `Pedile la información sobre cómo llegar a Clari: ${AGENDA_WHATSAPP_CLARI}.`
@@ -4440,10 +4446,11 @@ const FORMULARIOS_INSCRIPCION = {
     // (lo manda enviarCartaInscripcion). A quien cursa online, con el Zoom.
     confirmacion: {
       asunto: 'Tu inscripción a Tu identidad en el cielo',
-      parrafos: (nombre, conCarta, modalidad) => [
+      parrafos: (nombre, conCarta, modalidad, urlAgenda, urlCarta) => [
         nombre ? `Hola, ${nombre}:` : 'Hola:',
         '¡Gracias por inscribirte a <em>Tu identidad en el cielo</em>! Ya tengo tus datos.',
         conCarta ? 'Te mando adjunta tu carta natal, calculada con los datos que me pasaste (fecha, hora y lugar de nacimiento). Revisá que estén bien: si algo no coincide, respondé este mail y la corrijo.' : '',
+        urlCarta ? `Podés verlo en mi calculadora de cartas online: <a href="${urlCarta}">sebabru.com/cartas</a>` : '',
         modalidad === 'Online'
           ? 'Unite a la reunión de Zoom con este enlace:<br><a href="https://us02web.zoom.us/j/87111385793?pwd=upJRRWmCEdancwG80rDo6u9QKKPSIo.1">https://us02web.zoom.us/j/87111385793?pwd=upJRRWmCEdancwG80rDo6u9QKKPSIo.1</a><br>Meeting ID: 871 1138 5793<br>Passcode: Astro2025'
           : modalidad === 'Presencial'
@@ -4492,9 +4499,9 @@ const FORMULARIOS_INSCRIPCION = {
     asuntoAviso: v => asuntoDeAviso(['Nueva inscripción', v.modalidad, v.nombre]),
     confirmacion: {
       asunto: 'Tu consulta astrológica',
-      parrafos: (nombre, conCarta, modalidad, urlAgenda) => parrafosDeConsulta(
+      parrafos: (nombre, conCarta, modalidad, urlAgenda, urlCarta) => parrafosDeConsulta(
         nombre, conCarta, modalidad, urlAgenda,
-        'Recibimos tu pedido de consulta y ya tenemos tus datos.'
+        'Recibimos tu pedido de consulta y ya tenemos tus datos.', urlCarta
       ),
     },
   },
@@ -4532,9 +4539,9 @@ const FORMULARIOS_INSCRIPCION = {
     asuntoAviso: v => `${asuntoDeAviso(['Nueva inscripción', v.modalidad, v.nombre])} (regalo)`,
     confirmacion: {
       asunto: 'Tu consulta astrológica',
-      parrafos: (nombre, conCarta, modalidad, urlAgenda) => parrafosDeConsulta(
+      parrafos: (nombre, conCarta, modalidad, urlAgenda, urlCarta) => parrafosDeConsulta(
         nombre, conCarta, modalidad, urlAgenda,
-        'Recibimos tus datos para la consulta que te regalaron: está todo listo de tu lado.'
+        'Recibimos tus datos para la consulta que te regalaron: está todo listo de tu lado.', urlCarta
       ),
     },
   },
@@ -4589,6 +4596,26 @@ async function guardarCartaInscripcion(config, carta) {
   }
   const uid = _uidPorEmail.get(config.carta.para);
   await _db.collection('tucarta_usuarios').doc(uid).collection('cartas').add(carta);
+}
+
+// Enlace a la calculadora con esta carta ya calculada: el mismo fragmento
+// que arma pdfDeCarta, pero con #carta=, que la abre en la calculadora con
+// los textos de Sol, Luna y Ascendente desplegados (ver abrirEnlace en
+// tucarta/ui/app.js). Va en el mail de confirmacion, al lado del PDF: el
+// adjunto es una imagen y esto se puede recorrer.
+//
+// Dos cosas que no se pueden tocar sin romperlo:
+//   - base64url, no base64: el lector de la calculadora es
+//     /^#(hoja|carta)=([A-Za-z0-9_-]+)/ y el relleno "=" no entra en esa
+//     clase (base64url de Node tampoco lo escribe).
+//   - la utm va en el query, antes del "#", que es donde la lee origen.js.
+//
+// Los datos de nacimiento viajan en el fragmento, que no llega al servidor
+// ni queda en ningun log. Si queda en la casilla de la persona, que es suya.
+function enlaceDeCartaEnLaCalculadora(carta) {
+  const { nombre, fecha, hora, lugar } = carta;
+  const b64 = Buffer.from(JSON.stringify({ nombre, fecha, hora, lugar })).toString('base64url');
+  return `https://sebabru.com/cartas/?utm_source=mail&utm_medium=carta#carta=${b64}`;
 }
 
 // PDF de una carta natal, igual a la impresion de la calculadora: abre
@@ -5210,8 +5237,12 @@ exports.enviarCartaInscripcion = onDocumentCreated({
   });
   const nombre = escapeHtml((envio.nombre || '').split(' ')[0]);
   // El cuarto dato es el enlace al agendador: va en el mail para quien
-  // cerro la pestaña antes de elegir el dia.
-  const parrafos = config.confirmacion.parrafos(nombre, Boolean(pdf), envio.modalidad, envio.urlAgenda || null);
+  // cerro la pestaña antes de elegir el dia. El quinto es el enlace a la
+  // calculadora, y sale de envio.carta y NO de pdf a proposito: cuando el
+  // PDF falla, la persona se queda sin nada de su carta, y ese es justo el
+  // caso donde el enlace mas sirve.
+  const urlCarta = envio.carta ? enlaceDeCartaEnLaCalculadora(envio.carta) : null;
+  const parrafos = config.confirmacion.parrafos(nombre, Boolean(pdf), envio.modalidad, envio.urlAgenda || null, urlCarta);
   // Este trigger corre SIN retry: si el envio falla, no hay segunda vuelta.
   // Antes el fallo se iba por el aire y lo unico que lo nombraba era el
   // resumen diario, mirando los documentos con enviado en null. Ahora se
